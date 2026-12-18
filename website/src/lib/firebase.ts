@@ -1,8 +1,9 @@
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, deleteApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut as fbSignOut,
   onAuthStateChanged,
   type Auth,
@@ -12,6 +13,7 @@ import {
   getFirestore,
   collection,
   doc,
+  getDoc,
   setDoc,
   addDoc,
   updateDoc,
@@ -43,6 +45,49 @@ export interface FirebaseConfigObj {
 
 const CONFIG_STORAGE_KEY = 'yf_firebase_config';
 
+/**
+ * Parses either strict JSON or a JS snippet copied from Firebase Console
+ * (e.g. `const firebaseConfig = { apiKey: "...", ... };`).
+ */
+export function parseFirebaseConfigInput(raw: string): FirebaseConfigObj {
+  const trimmed = raw.trim();
+  if (!trimmed) throw new Error('Please paste your Firebase config.');
+
+  try {
+    const parsed = JSON.parse(trimmed) as FirebaseConfigObj;
+    if (parsed.apiKey && parsed.projectId) return parsed;
+  } catch {
+    // Fall back to extracting key-value pairs from JS object literal
+  }
+
+  const braceStart = trimmed.indexOf('{');
+  const braceEnd = trimmed.lastIndexOf('}');
+  const body = braceStart >= 0 && braceEnd > braceStart ? trimmed.slice(braceStart, braceEnd + 1) : trimmed;
+
+  const extractField = (key: string): string => {
+    const re = new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`);
+    const m = body.match(re);
+    return m ? m[1].trim() : '';
+  };
+
+  const apiKey = extractField('apiKey');
+  const projectId = extractField('projectId');
+  const authDomain = extractField('authDomain') || (projectId ? `${projectId}.firebaseapp.com` : '');
+
+  if (!apiKey || !projectId) {
+    throw new Error('Firebase config must include at least apiKey and projectId.');
+  }
+
+  return {
+    apiKey,
+    authDomain,
+    projectId,
+    storageBucket: extractField('storageBucket') || undefined,
+    messagingSenderId: extractField('messagingSenderId') || undefined,
+    appId: extractField('appId') || undefined,
+  };
+}
+
 export function getSavedFirebaseConfig(): FirebaseConfigObj | null {
   const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY as string | undefined;
   const envProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined;
@@ -71,6 +116,24 @@ export function getSavedFirebaseConfig(): FirebaseConfigObj | null {
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+const configListeners = new Set<() => void>();
+
+function notifyConfigListeners() {
+  configListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+export function onFirebaseConfigChange(cb: () => void): () => void {
+  configListeners.add(cb);
+  return () => {
+    configListeners.delete(cb);
+  };
+}
 
 export function initFirebaseClient(): { app: FirebaseApp; auth: Auth; db: Firestore } | null {
   const cfg = getSavedFirebaseConfig();
@@ -85,18 +148,50 @@ export function initFirebaseClient(): { app: FirebaseApp; auth: Auth; db: Firest
   return { app: appInstance, auth: authInstance, db: dbInstance };
 }
 
-export function saveFirebaseConfig(cfg: FirebaseConfigObj) {
+export async function saveFirebaseConfig(cfg: FirebaseConfigObj) {
   localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
-  return initFirebaseClient();
+  for (const existing of getApps()) {
+    await deleteApp(existing);
+  }
+  appInstance = initializeApp(cfg);
+  authInstance = getAuth(appInstance);
+  dbInstance = getFirestore(appInstance);
+  notifyConfigListeners();
+  return { app: appInstance, auth: authInstance, db: dbInstance };
 }
 
-export function clearFirebaseConfig() {
+export async function clearFirebaseConfig() {
   localStorage.removeItem(CONFIG_STORAGE_KEY);
+  for (const existing of getApps()) {
+    await deleteApp(existing);
+  }
+  appInstance = null;
+  authInstance = null;
+  dbInstance = null;
+  notifyConfigListeners();
 }
 
 export function getFirebaseHandles() {
   if (!appInstance) initFirebaseClient();
   return { app: appInstance, auth: authInstance, db: dbInstance };
+}
+
+export function formatFirebaseError(err: unknown): string {
+  if (!(err instanceof Error)) return 'Unexpected Firebase error';
+  const msg = err.message || '';
+  if (msg.includes('auth/unauthorized-domain')) {
+    return 'Domain not authorized in Firebase Auth. Add this domain under Firebase Console → Authentication → Settings → Authorized domains.';
+  }
+  if (msg.includes('auth/operation-not-allowed')) {
+    return 'Email/Password sign-in is disabled. Enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+  }
+  if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password') || msg.includes('auth/user-not-found')) {
+    return 'Invalid email or password. Create the user in Firebase Console or register a new account first.';
+  }
+  if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+    return 'Firestore permission denied: ensure firestore.rules are deployed and your user document users/<uid> has role: "admin" and active: true.';
+  }
+  return msg;
 }
 
 export async function loginWithFirebase(email: string, password: string): Promise<User> {
@@ -113,7 +208,7 @@ export async function registerWithFirebase(email: string, password: string, disp
   await setDoc(doc(db, 'users', cred.user.uid), {
     uid: cred.user.uid,
     email,
-    displayName,
+    name: displayName,
     role: 'sr',
     active: true,
     createdAt: serverTimestamp(),
@@ -122,9 +217,23 @@ export async function registerWithFirebase(email: string, password: string, disp
   return cred.user;
 }
 
+export async function resetPasswordWithFirebase(email: string): Promise<void> {
+  const { auth } = getFirebaseHandles();
+  if (!auth) throw new Error('Firebase is not configured yet.');
+  await sendPasswordResetEmail(auth, email);
+}
+
 export async function logoutFirebase() {
   const { auth } = getFirebaseHandles();
   if (auth) await fbSignOut(auth);
+}
+
+export async function fetchUserProfile(uid: string): Promise<{ role?: string; active?: boolean } | null> {
+  const { db } = getFirebaseHandles();
+  if (!db) return null;
+  const snap = await getDoc(doc(db, 'users', uid));
+  if (!snap.exists()) return null;
+  return snap.data() as { role?: string; active?: boolean };
 }
 
 export function subscribeAuth(cb: (user: User | null) => void) {
@@ -165,10 +274,10 @@ export async function seedAllFirestoreCollections(currentUid: string) {
     batch.set(doc(db, 'products', p.id), { ...p, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
   });
   INITIAL_EMPLOYEES.forEach((e) => {
-    batch.set(doc(db, 'employees', e.id), { ...e, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+    batch.set(doc(db, 'employees', e.id), { ...e, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
   });
   INITIAL_PARTNERS.forEach((pt) => {
-    batch.set(doc(db, 'partners', pt.id), { ...pt, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
+    batch.set(doc(db, 'partners', pt.id), { ...pt, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true });
   });
   INITIAL_ORDERS.forEach((o) => {
     batch.set(doc(db, 'orders', o.id), { ...o, createdByUid: currentUid, updatedAt: serverTimestamp() }, { merge: true });
@@ -190,10 +299,10 @@ export async function seedAllFirestoreCollections(currentUid: string) {
     {
       companyName: 'YUMMY FOODS',
       address: 'No. 47/64, Near Old Ice Factory, Vai, Satara, Maharashtra – 415002',
-      website: 'http://yummybazar.in',
-      email: 'contact@yummybazar.in',
+      websiteUrl: 'http://yummybazar.in',
+      supportEmail: 'contact@yummybazar.in',
       apkVersion: '1.0.0',
-      apkUrl: '/downloads/yummy-foods-sales.apk',
+      apkUrl: './downloads/yummy-foods-sales.apk',
       updatedAt: serverTimestamp(),
     },
     { merge: true },

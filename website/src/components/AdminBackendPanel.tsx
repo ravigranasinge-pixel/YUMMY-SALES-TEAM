@@ -19,6 +19,7 @@ import {
   Flame,
   KeyRound,
   RefreshCw,
+  AlertTriangle,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
@@ -36,13 +37,15 @@ import type {
 } from '../data/seedData';
 import {
   getSavedFirebaseConfig,
+  parseFirebaseConfigInput,
   saveFirebaseConfig,
   clearFirebaseConfig,
   loginWithFirebase,
   registerWithFirebase,
+  resetPasswordWithFirebase,
   logoutFirebase,
   seedAllFirestoreCollections,
-  type FirebaseConfigObj,
+  formatFirebaseError,
 } from '../lib/firebase';
 
 export type BackendTab = 'overview' | 'orders' | 'products' | 'team' | 'partners' | 'approvals' | 'firebase';
@@ -51,7 +54,10 @@ interface AdminBackendPanelProps {
   dark: boolean;
   onToggleTheme: () => void;
   onBackToWebsite: () => void;
+  firebaseConfigured: boolean;
   firebaseUser: User | null;
+  currentUserRole: string | null;
+  firestoreError: string;
   demoMode: boolean;
   onEnterDemo: () => void;
   onExitDemo: () => void;
@@ -77,7 +83,10 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   dark,
   onToggleTheme,
   onBackToWebsite,
+  firebaseConfigured,
   firebaseUser,
+  currentUserRole,
+  firestoreError,
   demoMode,
   onEnterDemo,
   onExitDemo,
@@ -113,7 +122,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   );
   const [showCfgPanel, setShowCfgPanel] = useState(!existingCfg);
 
-  // Order creation form state
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [ordTier, setOrdTier] = useState<PriceTier>('DIST');
   const [ordParty, setOrdParty] = useState('Mahalaxmi Distributors (Wai)');
@@ -121,7 +129,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   const [ordQty, setOrdQty] = useState(5);
   const [ordPay, setOrdPay] = useState('NEFT / UPI');
 
-  // Product modal state
   const [showProductModal, setShowProductModal] = useState(false);
   const [prodName, setProdName] = useState('');
   const [prodSku, setProdSku] = useState('');
@@ -133,11 +140,11 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
   const notify = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3400);
   };
 
   const isAuthenticated = Boolean(firebaseUser || demoMode);
-  const isFirebaseLive = Boolean(firebaseUser && getSavedFirebaseConfig());
+  const isFirebaseLive = Boolean(firebaseUser && firebaseConfigured);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,25 +159,36 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         notify('Account created & signed in via Firebase Auth');
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Authentication failed');
+      setAuthError(formatFirebaseError(err));
     } finally {
       setAuthBusy(false);
     }
   };
 
-  const handleSaveConfig = () => {
+  const handleResetPassword = async () => {
+    if (!email.trim()) {
+      setAuthError('Enter your email address first to reset password.');
+      return;
+    }
+    setAuthError('');
     try {
-      const parsed = JSON.parse(cfgText.trim()) as FirebaseConfigObj;
-      if (!parsed.apiKey || !parsed.projectId) {
-        setAuthError('Firebase config must include apiKey and projectId');
-        return;
-      }
-      saveFirebaseConfig(parsed);
+      await resetPasswordWithFirebase(email.trim());
+      notify(`Password reset email sent to ${email.trim()}`);
+    } catch (err) {
+      setAuthError(formatFirebaseError(err));
+    }
+  };
+
+  const handleSaveConfig = async () => {
+    try {
+      const parsed = parseFirebaseConfigInput(cfgText);
+      await saveFirebaseConfig(parsed);
+      setCfgText(JSON.stringify(parsed, null, 2));
       setAuthError('');
       setShowCfgPanel(false);
       notify(`Connected Firebase project: ${parsed.projectId}`);
-    } catch {
-      setAuthError('Invalid JSON format for Firebase config');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Invalid Firebase config');
     }
   };
 
@@ -183,7 +201,16 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
       await seedAllFirestoreCollections(firebaseUser.uid);
       notify('All Yummy Foods collections seeded to Cloud Firestore!');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Seed failed (check Firestore rules)');
+      notify(formatFirebaseError(err));
+    }
+  };
+
+  const safeAction = async (fn: () => Promise<void>, successMsg: string) => {
+    try {
+      await fn();
+      notify(successMsg);
+    } catch (err) {
+      notify(formatFirebaseError(err));
     }
   };
 
@@ -196,21 +223,24 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
     const sub = Number((rate * ordQty).toFixed(2));
     const gst = Number((sub * (sku.gst / 100)).toFixed(2));
     const grand = Number((sub + gst).toFixed(2));
-    await onCreateOrder({
-      orderNo: `#SO-${Math.floor(5000 + Math.random() * 4000)}`,
-      tier: ordTier,
-      partyName: ordParty,
-      repName: firebaseUser?.email || 'Admin Master',
-      paymentTerms: ordPay,
-      boxesCount: ordQty,
-      subtotal: sub,
-      gstTotal: gst,
-      grandTotal: grand,
-      status: 'Pending',
-      notes: `${ordQty} Box × ${sku.name}`,
-    });
+    await safeAction(
+      () =>
+        onCreateOrder({
+          orderNo: `#SO-${Math.floor(5000 + Math.random() * 4000)}`,
+          tier: ordTier,
+          partyName: ordParty,
+          repName: firebaseUser?.email || 'Admin Master',
+          paymentTerms: ordPay,
+          boxesCount: ordQty,
+          subtotal: sub,
+          gstTotal: gst,
+          grandTotal: grand,
+          status: 'Pending',
+          notes: `${ordQty} Box × ${sku.name}`,
+        }),
+      'Order saved to backend',
+    );
     setShowOrderModal(false);
-    notify('Order saved to backend');
   };
 
   const handleAddProductSubmit = async (e: React.FormEvent) => {
@@ -225,25 +255,28 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         ? './images/cat_pickles.png'
         : './images/cat_noodles.png';
 
-    await onSaveProduct({
-      id,
-      skuCode: prodSku.trim() || `YF-${Date.now().toString().slice(-4)}`,
-      cat: prodCat,
-      name: prodName.trim(),
-      mrp: Number(prodMrp),
-      ptr: Number((prodDist * 1.1).toFixed(2)),
-      gst: Number(prodGst),
-      cnfRate: Number((prodDist * 0.87).toFixed(2)),
-      ssRate: Number((prodDist * 0.92).toFixed(2)),
-      distRate: Number(prodDist),
-      retRate: Number((prodDist * 1.1).toFixed(2)),
-      stockCases: Number(prodStock),
-      image: catImg,
-    });
+    await safeAction(
+      () =>
+        onSaveProduct({
+          id,
+          skuCode: prodSku.trim() || `YF-${Date.now().toString().slice(-4)}`,
+          cat: prodCat,
+          name: prodName.trim(),
+          mrp: Number(prodMrp),
+          ptr: Number((prodDist * 1.1).toFixed(2)),
+          gst: Number(prodGst),
+          cnfRate: Number((prodDist * 0.87).toFixed(2)),
+          ssRate: Number((prodDist * 0.92).toFixed(2)),
+          distRate: Number(prodDist),
+          retRate: Number((prodDist * 1.1).toFixed(2)),
+          stockCases: Number(prodStock),
+          image: catImg,
+        }),
+      'Product SKU saved',
+    );
     setShowProductModal(false);
     setProdName('');
     setProdSku('');
-    notify('Product SKU saved');
   };
 
   if (!isAuthenticated) {
@@ -261,7 +294,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Firebase Auth Card */}
             <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 sm:p-8 shadow-lg flex flex-col gap-5">
               <div className="flex items-center gap-3">
                 <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-xl border border-[#C8C4D3] bg-white object-cover" />
@@ -322,7 +354,14 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Password</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold">Password</label>
+                    {authMode === 'login' && firebaseConfigured && (
+                      <button type="button" onClick={handleResetPassword} className="text-[11px] font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline">
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="password"
                     required
@@ -335,10 +374,16 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
                 <button
                   type="submit"
-                  disabled={authBusy || !existingCfg}
+                  disabled={authBusy || !firebaseConfigured}
                   className="w-full py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm hover:bg-[#17076E] disabled:opacity-50 transition-colors"
                 >
-                  {authBusy ? 'Authenticating...' : authMode === 'login' ? 'Sign In with Firebase' : 'Register with Firebase'}
+                  {authBusy
+                    ? 'Authenticating...'
+                    : !firebaseConfigured
+                    ? 'Paste & Save Firebase Config First →'
+                    : authMode === 'login'
+                    ? 'Sign In with Firebase'
+                    : 'Register with Firebase'}
                 </button>
               </form>
 
@@ -351,23 +396,22 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                   Open Local Sandbox Mode (No Firebase Keys Required)
                 </button>
                 <p className="text-[11px] text-center text-[#474552] dark:text-[#C8C4D3]">
-                  Paste your Firebase Web Config on the right to switch from Sandbox to live Cloud Firestore &amp; Auth.
+                  Paste either JSON or the <code className="font-mono">const firebaseConfig = ...</code> snippet from Firebase Console on the right.
                 </p>
               </div>
             </div>
 
-            {/* Firebase Config Setup Card */}
             <div className="lg:col-span-5 rounded-2xl bg-[#17076E] text-white p-6 shadow-lg flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FFB599]">
                   <Flame className="w-4 h-4 text-[#EA580C]" /> Firebase Project Link
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${existingCfg ? 'bg-[#15803D] text-white' : 'bg-white/15 text-[#E3DFFF]'}`}>
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${firebaseConfigured ? 'bg-[#15803D] text-white' : 'bg-white/15 text-[#E3DFFF]'}`}>
                   {existingCfg ? existingCfg.projectId : 'Not Configured'}
                 </span>
               </div>
               <p className="text-xs text-[#E3DFFF] leading-relaxed">
-                Paste your Firebase Web App <code className="font-mono text-[#FFB599]">firebaseConfig</code> JSON below. Once saved, both the Backend Admin Panel and the Mobile App use your live Firebase Auth &amp; Firestore database.
+                Paste your Firebase Web App config (JSON or <code className="font-mono text-[#FFB599]">const firebaseConfig = &#123;...&#125;</code>) below. Both the Backend Admin Panel and Mobile Web App connect automatically.
               </p>
               <textarea
                 rows={8}
@@ -384,11 +428,11 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                 >
                   Save &amp; Connect Firebase
                 </button>
-                {existingCfg && (
+                {firebaseConfigured && (
                   <button
                     type="button"
-                    onClick={() => {
-                      clearFirebaseConfig();
+                    onClick={async () => {
+                      await clearFirebaseConfig();
                       setCfgText('');
                       notify('Cleared Firebase config');
                     }}
@@ -421,7 +465,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] flex flex-col lg:flex-row">
-      {/* Sidebar */}
       <aside className="w-full lg:w-72 bg-[#17076E] text-[#E3DFFF] flex flex-col justify-between shrink-0">
         <div>
           <div className="p-4 border-b border-white/15 flex items-center justify-between">
@@ -440,7 +483,9 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
           <div className="p-3 border-b border-white/15">
             <div className="rounded-xl bg-[#050032]/70 px-3 py-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] text-[#C4C0FF]">{isFirebaseLive ? 'Firebase Auth Live' : 'Local Sandbox Mode'}</p>
+                <p className="text-[11px] text-[#C4C0FF]">
+                  {isFirebaseLive ? `Firebase Live • Role: ${currentUserRole || 'sr'}` : 'Local Sandbox Mode'}
+                </p>
                 <p className="text-xs font-semibold text-white truncate">{firebaseUser?.email || 'Admin Master (Demo)'}</p>
               </div>
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isFirebaseLive ? 'bg-[#86EFAC]' : 'bg-[#EA580C]'}`} />
@@ -490,7 +535,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-30 h-16 border-b border-[#C8C4D3] dark:border-[#35343A] bg-white/90 dark:bg-[#1C1B21]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3">
           <div>
@@ -530,6 +574,22 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+          {(firestoreError || (isFirebaseLive && currentUserRole !== 'admin')) && (
+            <div className="rounded-2xl bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/30 dark:text-[#FCD34D] border border-[#F59E0B]/40 p-4 flex items-start gap-3 text-xs">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex flex-col gap-1">
+                {firestoreError && <p className="font-semibold">{firestoreError}</p>}
+                {isFirebaseLive && currentUserRole !== 'admin' && (
+                  <p>
+                    Signed in UID <code className="font-mono font-bold">{firebaseUser?.uid}</code> currently has Firestore role{' '}
+                    <code className="font-mono font-bold">{currentUserRole || 'none'}</code>. To grant Admin write/seed permissions, set{' '}
+                    <code className="font-mono">users/{firebaseUser?.uid}.role = "admin"</code> and <code className="font-mono">active = true</code> in Firebase Console.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeTab === 'overview' && (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -627,7 +687,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                       <p className="font-display font-bold text-lg tabular-nums">₹{o.grandTotal.toLocaleString('en-IN')}</p>
                       <select
                         value={o.status}
-                        onChange={(e) => onUpdateOrderStatus(o.id, e.target.value as OrderStatus)}
+                        onChange={(e) => safeAction(() => onUpdateOrderStatus(o.id, e.target.value as OrderStatus), `Order marked ${e.target.value}`)}
                         className="rounded-lg border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-2.5 py-1.5 text-xs font-semibold"
                       >
                         {(['Pending', 'Approved', 'Dispatched', 'Delivered', 'Billed', 'Payment Due'] as OrderStatus[]).map((st) => (
@@ -682,7 +742,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                         <td className="p-3 text-right">
                           <button
                             type="button"
-                            onClick={() => onDeleteProduct(p.id)}
+                            onClick={() => safeAction(() => onDeleteProduct(p.id), 'SKU deleted')}
                             aria-label="Delete SKU"
                             className="p-1.5 rounded-lg text-[#BA1A1A] hover:bg-[#FFDAD6] dark:hover:bg-[#93000A]/40"
                           >
@@ -752,8 +812,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     <h3 className="font-bold text-sm">{l.employeeName} ({l.role} • {l.zone})</h3>
                     <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{l.leaveType}: {l.reason}</p>
                     <div className="flex justify-end gap-2 pt-2">
-                      <button type="button" onClick={() => onLeaveDecision(l.id, 'Rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
-                      <button type="button" onClick={() => onLeaveDecision(l.id, 'Approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Approve</button>
+                      <button type="button" onClick={() => safeAction(() => onLeaveDecision(l.id, 'Rejected'), 'Leave rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
+                      <button type="button" onClick={() => safeAction(() => onLeaveDecision(l.id, 'Approved'), 'Leave approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Approve</button>
                     </div>
                   </div>
                 ))}
@@ -768,8 +828,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     <h3 className="font-bold text-sm">{t.employeeName} ({t.role}) — {t.route}</h3>
                     <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">TA ₹{t.taAmount} + DA ₹{t.daAmount} = <strong>₹{t.totalAmount}</strong></p>
                     <div className="flex justify-end gap-2 pt-2">
-                      <button type="button" onClick={() => onTadaDecision(t.id, 'Rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">Reject</button>
-                      <button type="button" onClick={() => onTadaDecision(t.id, 'Approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Approve ₹{t.totalAmount}</button>
+                      <button type="button" onClick={() => safeAction(() => onTadaDecision(t.id, 'Rejected'), 'Claim rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">Reject</button>
+                      <button type="button" onClick={() => safeAction(() => onTadaDecision(t.id, 'Approved'), `Claim approved for ₹${t.totalAmount}`)} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Approve ₹{t.totalAmount}</button>
                     </div>
                   </div>
                 ))}
@@ -811,7 +871,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                       </div>
                       <select
                         value={u.role}
-                        onChange={(e) => onUpdateUserRole(u.uid, e.target.value as UserRoleItem['role'])}
+                        onChange={(e) => safeAction(() => onUpdateUserRole(u.uid, e.target.value as UserRoleItem['role']), 'User role updated')}
                         className="rounded-lg border border-[#C8C4D3] dark:border-[#474552] bg-white dark:bg-[#1C1B21] px-2.5 py-1 text-xs font-semibold"
                       >
                         <option value="admin">admin</option>
@@ -830,7 +890,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                 <div className="flex items-center justify-between">
                   <h2 className="font-display font-bold text-lg">Firebase Web Config &amp; Firestore Seed</h2>
                   <button type="button" onClick={() => setShowCfgPanel(!showCfgPanel)} className="text-xs font-semibold text-[#543EDF]">
-                    {showCfgPanel ? 'Hide JSON' : 'Edit Config'}
+                    {showCfgPanel ? 'Hide Config' : 'Edit Config'}
                   </button>
                 </div>
                 <textarea
@@ -854,7 +914,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         </main>
       </div>
 
-      {/* Create Order Modal */}
       {showOrderModal && (
         <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
           <form onSubmit={handleCreateOrderSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-4 shadow-2xl">
@@ -902,7 +961,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         </div>
       )}
 
-      {/* Add SKU Modal */}
       {showProductModal && (
         <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
           <form onSubmit={handleAddProductSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3.5 shadow-2xl">
@@ -932,7 +990,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
       )}
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#050032] text-white text-xs font-semibold shadow-xl">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#050032] text-white text-xs font-semibold shadow-xl max-w-md">
           {toast}
         </div>
       )}

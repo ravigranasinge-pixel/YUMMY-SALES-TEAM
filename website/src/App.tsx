@@ -23,7 +23,11 @@ import {
   initFirebaseClient,
   subscribeAuth,
   subscribeCollection,
+  onFirebaseConfigChange,
   getFirebaseHandles,
+  getSavedFirebaseConfig,
+  fetchUserProfile,
+  formatFirebaseError,
   doc,
   setDoc,
   updateDoc,
@@ -45,7 +49,10 @@ export function App() {
     }
   });
 
+  const [configVersion, setConfigVersion] = useState(0);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+  const [firestoreError, setFirestoreError] = useState<string>('');
   const [demoMode, setDemoMode] = useState(false);
 
   const [products, setProducts] = useState<ProductItem[]>(INITIAL_PRODUCTS);
@@ -73,20 +80,45 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    return onFirebaseConfigChange(() => {
+      setConfigVersion((v) => v + 1);
+    });
+  }, []);
+
+  useEffect(() => {
     initFirebaseClient();
-    const unsubAuth = subscribeAuth((user) => {
+    const unsubAuth = subscribeAuth(async (user) => {
       setFirebaseUser(user);
+      setFirestoreError('');
+      if (user) {
+        try {
+          const prof = await fetchUserProfile(user.uid);
+          setCurrentUserRole(prof?.role || null);
+        } catch {
+          setCurrentUserRole(null);
+        }
+      } else {
+        setCurrentUserRole(null);
+      }
     });
     return () => unsubAuth();
-  }, []);
+  }, [configVersion]);
 
   useEffect(() => {
     const { db } = getFirebaseHandles();
     if (!db) return;
 
-    const unsubProducts = subscribeCollection<ProductItem>('products', (rows) => {
-      if (rows.length > 0) setProducts(rows);
-    });
+    const handleErr = (err: Error) => {
+      setFirestoreError(formatFirebaseError(err));
+    };
+
+    const unsubProducts = subscribeCollection<ProductItem>(
+      'products',
+      (rows) => {
+        if (rows.length > 0) setProducts(rows);
+      },
+      handleErr,
+    );
 
     if (!firebaseUser) {
       return () => unsubProducts();
@@ -94,17 +126,17 @@ export function App() {
 
     const unsubs = [
       unsubProducts,
-      subscribeCollection<EmployeeItem>('employees', (rows) => { if (rows.length > 0) setEmployees(rows); }),
-      subscribeCollection<PartnerItem>('partners', (rows) => { if (rows.length > 0) setPartners(rows); }),
-      subscribeCollection<OrderItem>('orders', (rows) => { if (rows.length > 0) setOrders(rows); }),
-      subscribeCollection<LeaveRequestItem>('leave_requests', (rows) => { if (rows.length > 0) setLeaves(rows); }),
-      subscribeCollection<TadaClaimItem>('tada_claims', (rows) => { if (rows.length > 0) setTadas(rows); }),
-      subscribeCollection<DsrReportItem>('dsr_reports', (rows) => { if (rows.length > 0) setDsrs(rows); }),
-      subscribeCollection<UserRoleItem>('users', (rows) => { if (rows.length > 0) setUserRoles(rows); }),
+      subscribeCollection<EmployeeItem>('employees', (rows) => { if (rows.length > 0) setEmployees(rows); }, handleErr),
+      subscribeCollection<PartnerItem>('partners', (rows) => { if (rows.length > 0) setPartners(rows); }, handleErr),
+      subscribeCollection<OrderItem>('orders', (rows) => { if (rows.length > 0) setOrders(rows); }, handleErr),
+      subscribeCollection<LeaveRequestItem>('leave_requests', (rows) => { if (rows.length > 0) setLeaves(rows); }, handleErr),
+      subscribeCollection<TadaClaimItem>('tada_claims', (rows) => { if (rows.length > 0) setTadas(rows); }, handleErr),
+      subscribeCollection<DsrReportItem>('dsr_reports', (rows) => { if (rows.length > 0) setDsrs(rows); }, handleErr),
+      subscribeCollection<UserRoleItem>('users', (rows) => { if (rows.length > 0) setUserRoles(rows); }, handleErr),
     ];
 
     return () => unsubs.forEach((u) => u());
-  }, [firebaseUser]);
+  }, [firebaseUser, configVersion]);
 
   const navigate = (dest: 'website' | 'admin') => {
     window.location.hash = dest === 'admin' ? '#/admin' : '#/';
@@ -201,7 +233,10 @@ export function App() {
         dark={dark}
         onToggleTheme={() => setDark((d) => !d)}
         onBackToWebsite={() => navigate('website')}
+        firebaseConfigured={Boolean(getSavedFirebaseConfig())}
         firebaseUser={firebaseUser}
+        currentUserRole={currentUserRole}
+        firestoreError={firestoreError}
         demoMode={demoMode}
         onEnterDemo={() => setDemoMode(true)}
         onExitDemo={() => setDemoMode(false)}

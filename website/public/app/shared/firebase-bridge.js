@@ -167,9 +167,19 @@
     }
   }
 
-  function saveConfig(cfgObj) {
+  async function saveConfig(cfgObj) {
     localStorage.setItem('yf_firebase_config', JSON.stringify(cfgObj));
     window.YF_FIREBASE_CONFIG = cfgObj;
+    if (window.firebase && window.firebase.apps && window.firebase.apps.length) {
+      try {
+        await Promise.all(window.firebase.apps.map(function (a) { return a.delete(); }));
+      } catch (e) {}
+      fbApp = null;
+      fbAuth = null;
+      fbDb = null;
+      currentUser = null;
+      connected = false;
+    }
     return init();
   }
 

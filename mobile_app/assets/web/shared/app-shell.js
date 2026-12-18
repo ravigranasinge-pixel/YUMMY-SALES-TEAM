@@ -222,11 +222,11 @@
     modal.id = 'yf-settings-modal';
     modal.className = 'fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-4';
     modal.innerHTML =
-      '<div class="bg-light-surface rounded-xl border border-light-outline-variant w-full max-w-md p-5 shadow-xl flex flex-col gap-4">' +
+      '<div class="bg-light-surface rounded-xl border border-light-outline-variant w-full max-w-md p-5 shadow-xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto">' +
         '<div class="flex items-center justify-between">' +
           '<div>' +
             '<h3 class="font-headline text-headline-md text-light-on-surface">App Theme &amp; Firebase Sync</h3>' +
-            '<p class="font-body text-body-sm text-light-on-surface-variant">Configure display mode and live Firestore sync</p>' +
+            '<p class="font-body text-body-sm text-light-on-surface-variant">Configure display mode, Firebase Auth &amp; Firestore sync</p>' +
           '</div>' +
           '<button id="yf-close-settings" type="button" class="w-9 h-9 rounded-md bg-light-surface-container text-light-on-surface inline-flex items-center justify-center"><span class="material-symbols-outlined">close</span></button>' +
         '</div>' +
@@ -235,9 +235,15 @@
           '<button id="yf-modal-theme-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container text-light-on-primary font-label text-label-sm">Toggle Theme</button>' +
         '</div>' +
         '<div class="flex flex-col gap-2">' +
-          '<label for="yf-cfg-json" class="font-label text-label-sm text-light-on-surface">Firebase Web Config JSON (Optional)</label>' +
+          '<label for="yf-cfg-json" class="font-label text-label-sm text-light-on-surface">Firebase Web Config (JSON or JS snippet)</label>' +
           '<textarea id="yf-cfg-json" rows="4" placeholder=\'{"apiKey":"...","authDomain":"...","projectId":"..."}\' class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low p-2.5 font-mono text-mono-sm text-light-on-surface"></textarea>' +
           '<button id="yf-save-cfg-btn" type="button" class="w-full py-2.5 rounded-md bg-light-secondary text-light-on-secondary font-label text-label-md">Connect Firebase Project</button>' +
+        '</div>' +
+        '<div class="flex flex-col gap-2 border-t border-light-outline-variant pt-3">' +
+          '<p class="font-label text-label-sm text-light-on-surface">Firebase Auth Sign-In</p>' +
+          '<input id="yf-fb-email" type="email" placeholder="Email (e.g. admin@yummybazar.in)" class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 font-body text-body-sm text-light-on-surface" />' +
+          '<input id="yf-fb-pass" type="password" placeholder="Password" class="w-full rounded-md border border-light-outline-variant bg-light-surface-container-low px-3 py-2 font-body text-body-sm text-light-on-surface" />' +
+          '<button id="yf-fb-login-btn" type="button" class="w-full py-2 rounded-md bg-light-primary-container text-light-on-primary font-label text-label-sm">Sign In with Firebase</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -248,6 +254,29 @@
       if (saved) cfgBox.value = saved;
     } catch (e) {}
 
+    function parseCfg(raw) {
+      var txt = (raw || '').trim();
+      try {
+        var j = JSON.parse(txt);
+        if (j.apiKey && j.projectId) return j;
+      } catch (e) {}
+      var grab = function (k) {
+        var m = txt.match(new RegExp('["\']?' + k + '["\']?\\s*:\\s*["\']([^"\']+)["\']'));
+        return m ? m[1].trim() : '';
+      };
+      var apiKey = grab('apiKey');
+      var projectId = grab('projectId');
+      if (!apiKey || !projectId) throw new Error('Missing apiKey or projectId');
+      return {
+        apiKey: apiKey,
+        authDomain: grab('authDomain') || (projectId + '.firebaseapp.com'),
+        projectId: projectId,
+        storageBucket: grab('storageBucket') || '',
+        messagingSenderId: grab('messagingSenderId') || '',
+        appId: grab('appId') || ''
+      };
+    }
+
     document.getElementById('yf-close-settings').addEventListener('click', function () { modal.hidden = true; });
     document.getElementById('yf-modal-theme-btn').addEventListener('click', function () {
       var next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
@@ -256,13 +285,22 @@
     });
     document.getElementById('yf-save-cfg-btn').addEventListener('click', async function () {
       try {
-        var obj = JSON.parse(cfgBox.value.trim());
-        if (!obj.apiKey || !obj.projectId) throw new Error('Missing apiKey or projectId');
+        var obj = parseCfg(cfgBox.value);
         await window.YummyFirebase.saveConfig(obj);
-        modal.hidden = true;
-        showShellToast('Firebase config saved & syncing!');
+        showShellToast('Firebase connected: ' + obj.projectId);
       } catch (err) {
-        showShellToast('Invalid Firebase JSON config');
+        showShellToast('Invalid Firebase config');
+      }
+    });
+    document.getElementById('yf-fb-login-btn').addEventListener('click', async function () {
+      try {
+        var em = document.getElementById('yf-fb-email').value.trim();
+        var pw = document.getElementById('yf-fb-pass').value;
+        await window.YummyFirebase.signInWithEmail(em, pw);
+        modal.hidden = true;
+        showShellToast('Signed in via Firebase Auth');
+      } catch (err) {
+        showShellToast(err && err.message ? err.message : 'Sign-in failed');
       }
     });
   }
