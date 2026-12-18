@@ -24,6 +24,7 @@ interface PublicWebsiteProps {
   products: ProductItem[];
   dark: boolean;
   onToggleTheme: () => void;
+  onOpenStaff: () => void;
   onOpenAdmin: () => void;
   apkInfo: {
     version: string;
@@ -75,6 +76,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   products,
   dark,
   onToggleTheme,
+  onOpenStaff,
   onOpenAdmin,
   apkInfo,
 }) => {
@@ -137,11 +139,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </a>
             <button
               type="button"
+              onClick={onOpenStaff}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4225CE] text-white text-sm font-semibold shadow-sm hover:bg-[#17076E] transition-colors"
+            >
+              <Users className="w-4 h-4" />
+              <span>Staff Login</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenAdmin}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#17076E] text-white text-sm font-semibold shadow-sm hover:bg-[#4225CE] transition-colors"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>Backend Panel</span>
+              <span>Admin Panel</span>
             </button>
           </div>
         </div>
@@ -184,11 +194,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               </a>
               <button
                 type="button"
-                onClick={onOpenAdmin}
+                onClick={onOpenStaff}
                 className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white text-[#17076E] font-semibold hover:bg-[#E4DFFF] transition-all"
               >
+                <Users className="w-4 h-4" />
+                <span>Sales Staff Mobile Login</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#050032] border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
+              >
                 <ShieldCheck className="w-4 h-4" />
-                <span>Firebase Admin Login</span>
+                <span>Admin Panel Login</span>
               </button>
             </div>
 

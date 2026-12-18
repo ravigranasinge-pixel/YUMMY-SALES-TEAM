@@ -20,6 +20,8 @@ import {
   KeyRound,
   RefreshCw,
   AlertTriangle,
+  Mail,
+  UserCheck,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
@@ -35,6 +37,7 @@ import type {
   OrderStatus,
   ProductCategory,
 } from '../data/seedData';
+import type { AttendanceRecord, InboxMessage, StaffAccount } from '../lib/portalStore';
 import {
   getSavedFirebaseConfig,
   parseFirebaseConfigInput,
@@ -48,19 +51,29 @@ import {
   formatFirebaseError,
 } from '../lib/firebase';
 
-export type BackendTab = 'overview' | 'orders' | 'products' | 'team' | 'partners' | 'approvals' | 'firebase';
+export type BackendTab =
+  | 'overview'
+  | 'attendance'
+  | 'approvals'
+  | 'inbox'
+  | 'orders'
+  | 'products'
+  | 'team'
+  | 'partners'
+  | 'firebase';
 
 interface AdminBackendPanelProps {
   dark: boolean;
   onToggleTheme: () => void;
   onBackToWebsite: () => void;
+  onOpenStaffPortal: () => void;
   firebaseConfigured: boolean;
   firebaseUser: User | null;
   currentUserRole: string | null;
   firestoreError: string;
-  demoMode: boolean;
-  onEnterDemo: () => void;
-  onExitDemo: () => void;
+  adminSession: boolean;
+  onMasterAdminLogin: () => void;
+  onAdminLogout: () => void;
   products: ProductItem[];
   employees: EmployeeItem[];
   partners: PartnerItem[];
@@ -69,6 +82,9 @@ interface AdminBackendPanelProps {
   tadas: TadaClaimItem[];
   dsrs: DsrReportItem[];
   userRoles: UserRoleItem[];
+  staffAccounts: StaffAccount[];
+  attendance: AttendanceRecord[];
+  inbox: InboxMessage[];
   onCreateOrder: (order: Omit<OrderItem, 'id' | 'createdAt'>) => Promise<void>;
   onUpdateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
   onSaveProduct: (product: ProductItem) => Promise<void>;
@@ -76,6 +92,7 @@ interface AdminBackendPanelProps {
   onLeaveDecision: (id: string, status: 'Approved' | 'Rejected') => Promise<void>;
   onTadaDecision: (id: string, status: 'Approved' | 'Rejected') => Promise<void>;
   onUpdateUserRole: (uid: string, role: UserRoleItem['role']) => Promise<void>;
+  onMarkInboxRead: (id: string) => Promise<void>;
   apkUrl: string;
 }
 
@@ -83,13 +100,14 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   dark,
   onToggleTheme,
   onBackToWebsite,
+  onOpenStaffPortal,
   firebaseConfigured,
   firebaseUser,
   currentUserRole,
   firestoreError,
-  demoMode,
-  onEnterDemo,
-  onExitDemo,
+  adminSession,
+  onMasterAdminLogin,
+  onAdminLogout,
   products,
   employees,
   partners,
@@ -98,6 +116,9 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   tadas,
   dsrs,
   userRoles,
+  staffAccounts,
+  attendance,
+  inbox,
   onCreateOrder,
   onUpdateOrderStatus,
   onSaveProduct,
@@ -105,12 +126,13 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   onLeaveDecision,
   onTadaDecision,
   onUpdateUserRole,
+  onMarkInboxRead,
   apkUrl,
 }) => {
   const [activeTab, setActiveTab] = useState<BackendTab>('overview');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('admin@yummybazar.in');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('Admin');
+  const [password, setPassword] = useState('123456');
   const [displayName, setDisplayName] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -143,19 +165,45 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
     setTimeout(() => setToast(''), 3400);
   };
 
-  const isAuthenticated = Boolean(firebaseUser || demoMode);
+  const isAuthenticated = Boolean(firebaseUser || adminSession);
   const isFirebaseLive = Boolean(firebaseUser && firebaseConfigured);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    const idTrim = email.trim();
+
+    if (
+      authMode === 'login' &&
+      (idTrim.toLowerCase() === 'admin' || idTrim.toLowerCase() === 'admin@yummybazar.in') &&
+      password === '123456'
+    ) {
+      if (firebaseConfigured && idTrim.includes('@')) {
+        try {
+          await loginWithFirebase(idTrim, password);
+          notify('Signed in with Firebase Admin Auth');
+          return;
+        } catch {
+          // Fall back to Master Admin portal access
+        }
+      }
+      onMasterAdminLogin();
+      notify('Signed in as Master Admin (Admin / 123456)');
+      return;
+    }
+
+    if (!firebaseConfigured) {
+      setAuthError('Invalid Master Admin credentials. Use Username "Admin" (or "admin@yummybazar.in") and Password "123456", or connect Firebase on the right.');
+      return;
+    }
+
     setAuthBusy(true);
     try {
       if (authMode === 'login') {
-        await loginWithFirebase(email.trim(), password);
+        await loginWithFirebase(idTrim, password);
         notify('Signed in with Firebase Authentication');
       } else {
-        await registerWithFirebase(email.trim(), password, displayName.trim() || 'Team Member');
+        await registerWithFirebase(idTrim, password, displayName.trim() || 'Team Member');
         notify('Account created & signed in via Firebase Auth');
       }
     } catch (err) {
@@ -166,8 +214,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   };
 
   const handleResetPassword = async () => {
-    if (!email.trim()) {
-      setAuthError('Enter your email address first to reset password.');
+    if (!email.trim() || !email.includes('@')) {
+      setAuthError('Enter your Firebase email address first to reset password.');
       return;
     }
     setAuthError('');
@@ -287,9 +335,14 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Website</span>
           </button>
-          <button type="button" onClick={onToggleTheme} className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center">
-            {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onOpenStaffPortal} className="px-3 py-1.5 rounded-lg bg-[#4225CE] text-white text-xs font-semibold">
+              Sales Staff Login
+            </button>
+            <button type="button" onClick={onToggleTheme} className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center">
+              {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4">
@@ -298,9 +351,16 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
               <div className="flex items-center gap-3">
                 <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-xl border border-[#C8C4D3] bg-white object-cover" />
                 <div>
-                  <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Backend Admin Panel</h1>
-                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Firebase Authentication &amp; Cloud Firestore Control Center</p>
+                  <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Admin Backend Panel</h1>
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Master Admin &amp; Firebase Control Center</p>
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-[#E4DFFF]/60 dark:bg-[#4022CD]/25 border border-[#543EDF]/30 px-4 py-3 text-xs">
+                <p className="font-semibold text-[#160066] dark:text-[#E4DFFF]">Master Admin Credentials:</p>
+                <p className="font-mono mt-0.5">
+                  Username: <strong>Admin</strong> (or <strong>admin@yummybazar.in</strong>) &nbsp;|&nbsp; Password: <strong>123456</strong>
+                </p>
               </div>
 
               <div className="flex gap-2 p-1 rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] border border-[#C8C4D3]/60 dark:border-[#35343A]">
@@ -311,7 +371,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     authMode === 'login' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
                   }`}
                 >
-                  Sign In (Firebase Auth)
+                  Admin Sign In
                 </button>
                 <button
                   type="button"
@@ -320,7 +380,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     authMode === 'register' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
                   }`}
                 >
-                  Create Account
+                  Create Firebase Account
                 </button>
               </div>
 
@@ -344,9 +404,9 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Email Address</label>
+                  <label className="block text-xs font-semibold mb-1">Username or Email Address</label>
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -367,51 +427,43 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter Firebase user password"
+                    placeholder="Enter password (123456)"
                     className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  disabled={authBusy || !firebaseConfigured}
-                  className="w-full py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm hover:bg-[#17076E] disabled:opacity-50 transition-colors"
+                  disabled={authBusy}
+                  className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm hover:bg-[#9A3412] disabled:opacity-50 transition-colors"
                 >
                   {authBusy
                     ? 'Authenticating...'
-                    : !firebaseConfigured
-                    ? 'Paste & Save Firebase Config First →'
                     : authMode === 'login'
-                    ? 'Sign In with Firebase'
-                    : 'Register with Firebase'}
+                    ? 'Sign In to Admin Panel'
+                    : 'Register Firebase Account'}
                 </button>
               </form>
 
-              <div className="pt-3 border-t border-[#C8C4D3]/60 dark:border-[#35343A] flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={onEnterDemo}
-                  className="w-full py-2.5 rounded-xl bg-[#EA580C] text-white font-semibold text-sm hover:bg-[#9A3412] transition-colors"
-                >
-                  Open Local Sandbox Mode (No Firebase Keys Required)
+              <div className="pt-3 border-t border-[#C8C4D3]/60 dark:border-[#35343A] flex items-center justify-between text-xs">
+                <span className="text-[#474552] dark:text-[#C8C4D3]">Are you a field sales member?</span>
+                <button type="button" onClick={onOpenStaffPortal} className="font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline">
+                  Go to Staff Mobile Login →
                 </button>
-                <p className="text-[11px] text-center text-[#474552] dark:text-[#C8C4D3]">
-                  Paste either JSON or the <code className="font-mono">const firebaseConfig = ...</code> snippet from Firebase Console on the right.
-                </p>
               </div>
             </div>
 
             <div className="lg:col-span-5 rounded-2xl bg-[#17076E] text-white p-6 shadow-lg flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FFB599]">
-                  <Flame className="w-4 h-4 text-[#EA580C]" /> Firebase Project Link
+                  <Flame className="w-4 h-4 text-[#EA580C]" /> Optional Cloud Sync
                 </span>
                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${firebaseConfigured ? 'bg-[#15803D] text-white' : 'bg-white/15 text-[#E3DFFF]'}`}>
-                  {existingCfg ? existingCfg.projectId : 'Not Configured'}
+                  {existingCfg ? existingCfg.projectId : 'Ready Local Mode'}
                 </span>
               </div>
               <p className="text-xs text-[#E3DFFF] leading-relaxed">
-                Paste your Firebase Web App config (JSON or <code className="font-mono text-[#FFB599]">const firebaseConfig = &#123;...&#125;</code>) below. Both the Backend Admin Panel and Mobile Web App connect automatically.
+                Admin login works immediately on the left. To sync data across different phones &amp; computers via Cloud Firestore, paste your Firebase Web Config below anytime.
               </p>
               <textarea
                 rows={8}
@@ -452,15 +504,18 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   const totalRevenue = orders.reduce((s, o) => s + Number(o.grandTotal || 0), 0);
   const pendingLeavesCount = leaves.filter((l) => l.status === 'Pending').length;
   const pendingTadaCount = tadas.filter((t) => t.status === 'Pending').length;
+  const unreadInboxCount = inbox.filter((m) => !m.read).length;
 
   const navItems: { id: BackendTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'overview', label: 'Executive Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'attendance', label: 'Team Attendance', icon: <UserCheck className="w-4 h-4" />, badge: attendance.length },
+    { id: 'approvals', label: 'Final Approvals (Leave/TA-DA/DSR)', icon: <ClipboardCheck className="w-4 h-4" />, badge: pendingLeavesCount + pendingTadaCount },
+    { id: 'inbox', label: 'Emails & Order Copies', icon: <Mail className="w-4 h-4" />, badge: unreadInboxCount || inbox.length },
     { id: 'orders', label: 'Sales Orders & Billing', icon: <ShoppingCart className="w-4 h-4" />, badge: orders.length },
     { id: 'products', label: 'Product Catalogue (SKUs)', icon: <Package className="w-4 h-4" />, badge: products.length },
-    { id: 'team', label: 'Sales Team (ZSM/ASM/SO/SR)', icon: <Users className="w-4 h-4" />, badge: employees.length },
+    { id: 'team', label: 'Sales Team & Mobile Logins', icon: <Users className="w-4 h-4" />, badge: staffAccounts.length },
     { id: 'partners', label: 'Channel Partners & Stock', icon: <Store className="w-4 h-4" />, badge: partners.length },
-    { id: 'approvals', label: 'Leave, TA/DA & DSR', icon: <ClipboardCheck className="w-4 h-4" />, badge: pendingLeavesCount + pendingTadaCount },
-    { id: 'firebase', label: 'Firebase Auth, Data & APK', icon: <Database className="w-4 h-4" /> },
+    { id: 'firebase', label: 'Firebase Sync & APK', icon: <Database className="w-4 h-4" /> },
   ];
 
   return (
@@ -472,7 +527,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
               <img src="./images/logo.png" alt="YUMMY FOODS" className="w-10 h-10 rounded-xl bg-white object-cover" />
               <div>
                 <p className="font-display font-bold text-sm text-white">YUMMY FOODS</p>
-                <p className="text-[11px] text-[#C4C0FF]">Firebase Backend Panel</p>
+                <p className="text-[11px] text-[#C4C0FF]">Master Backend Panel</p>
               </div>
             </div>
             <button type="button" onClick={onBackToWebsite} className="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white">
@@ -484,9 +539,9 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
             <div className="rounded-xl bg-[#050032]/70 px-3 py-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] text-[#C4C0FF]">
-                  {isFirebaseLive ? `Firebase Live • Role: ${currentUserRole || 'sr'}` : 'Local Sandbox Mode'}
+                  {isFirebaseLive ? `Firebase Live • Role: ${currentUserRole || 'admin'}` : 'Master Admin Active'}
                 </p>
-                <p className="text-xs font-semibold text-white truncate">{firebaseUser?.email || 'Admin Master (Demo)'}</p>
+                <p className="text-xs font-semibold text-white truncate">{firebaseUser?.email || 'Admin (Master Access)'}</p>
               </div>
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isFirebaseLive ? 'bg-[#86EFAC]' : 'bg-[#EA580C]'}`} />
             </div>
@@ -515,6 +570,13 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         </div>
 
         <div className="p-3 border-t border-white/15 hidden lg:flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={onOpenStaffPortal}
+            className="w-full py-2 rounded-xl bg-[#4225CE] text-white text-xs font-semibold hover:bg-[#543EDF]"
+          >
+            Open Staff Portal
+          </button>
           <a
             href={apkUrl}
             download="YummyFoods-Sales.apk"
@@ -526,7 +588,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
             type="button"
             onClick={async () => {
               if (firebaseUser) await logoutFirebase();
-              onExitDemo();
+              onAdminLogout();
             }}
             className="w-full py-2 rounded-xl bg-white/10 text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-white/20"
           >
@@ -540,7 +602,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
           <div>
             <h1 className="font-display font-bold text-lg capitalize">{navItems.find((n) => n.id === activeTab)?.label}</h1>
             <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">
-              {isFirebaseLive ? `Connected to Firestore (${existingCfg?.projectId})` : 'Running in Local Sandbox — connect Firebase in Settings tab'}
+              {isFirebaseLive ? `Synced with Firestore (${existingCfg?.projectId})` : 'All team attendance, approvals, orders & emails live in backend'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -564,7 +626,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
               type="button"
               onClick={async () => {
                 if (firebaseUser) await logoutFirebase();
-                onExitDemo();
+                onAdminLogout();
               }}
               className="lg:hidden px-3 py-1.5 rounded-lg bg-[#17076E] text-white text-xs font-semibold"
             >
@@ -581,9 +643,9 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                 {firestoreError && <p className="font-semibold">{firestoreError}</p>}
                 {isFirebaseLive && currentUserRole !== 'admin' && (
                   <p>
-                    Signed in UID <code className="font-mono font-bold">{firebaseUser?.uid}</code> currently has Firestore role{' '}
-                    <code className="font-mono font-bold">{currentUserRole || 'none'}</code>. To grant Admin write/seed permissions, set{' '}
-                    <code className="font-mono">users/{firebaseUser?.uid}.role = "admin"</code> and <code className="font-mono">active = true</code> in Firebase Console.
+                    Signed in UID <code className="font-mono font-bold">{firebaseUser?.uid}</code> has Firestore role{' '}
+                    <code className="font-mono font-bold">{currentUserRole || 'none'}</code>. Set{' '}
+                    <code className="font-mono">users/{firebaseUser?.uid}.role = "admin"</code> and <code className="font-mono">active = true</code> in Firebase Console for cloud admin writes.
                   </p>
                 )}
               </div>
@@ -593,45 +655,44 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
           {activeTab === 'overview' && (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
+                <button type="button" onClick={() => setActiveTab('orders')} className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm hover:border-[#543EDF]">
                   <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Total Tracked Orders</p>
                   <p className="font-display font-bold text-2xl mt-1 tabular-nums">₹{totalRevenue.toLocaleString('en-IN')}</p>
                   <span className="text-[11px] font-semibold text-[#15803D] dark:text-[#86EFAC]">{orders.length} active orders</span>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
-                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Catalog SKUs</p>
-                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{products.length}</p>
-                  <span className="text-[11px] font-semibold text-[#543EDF] dark:text-[#C6BFFF]">4 Culinary Lines</span>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
-                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Field Sales Team</p>
-                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{employees.length}</p>
-                  <span className="text-[11px] font-semibold text-[#15803D] dark:text-[#86EFAC]">ZSM → ASM → SO → SR</span>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
-                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Pending Approvals</p>
+                </button>
+                <button type="button" onClick={() => setActiveTab('attendance')} className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm hover:border-[#543EDF]">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Attendance Check-Ins</p>
+                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{attendance.length}</p>
+                  <span className="text-[11px] font-semibold text-[#543EDF] dark:text-[#C6BFFF]">Live team check-ins</span>
+                </button>
+                <button type="button" onClick={() => setActiveTab('approvals')} className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm hover:border-[#EA580C]">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Pending Final Approvals</p>
                   <p className="font-display font-bold text-2xl mt-1 text-[#EA580C] tabular-nums">{pendingLeavesCount + pendingTadaCount}</p>
                   <span className="text-[11px] text-[#474552] dark:text-[#C8C4D3]">Leaves &amp; TA/DA Claims</span>
-                </div>
+                </button>
+                <button type="button" onClick={() => setActiveTab('inbox')} className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm hover:border-[#543EDF]">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Emails &amp; Order Copies</p>
+                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{inbox.length}</p>
+                  <span className="text-[11px] font-semibold text-[#EA580C]">{unreadInboxCount} unread in inbox</span>
+                </button>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="font-display font-bold text-lg">Recent Orders</h2>
-                    <button type="button" onClick={() => setActiveTab('orders')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">View All →</button>
+                    <h2 className="font-display font-bold text-lg">Latest Emails &amp; Order Copies</h2>
+                    <button type="button" onClick={() => setActiveTab('inbox')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">Open Inbox →</button>
                   </div>
                   <div className="flex flex-col gap-2.5">
-                    {orders.slice(0, 5).map((o) => (
-                      <div key={o.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-2">
+                    {inbox.slice(0, 4).map((m) => (
+                      <div key={m.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{o.orderNo} • {o.tier}</p>
-                          <p className="font-semibold text-sm truncate">{o.partyName}</p>
+                          <p className="font-mono text-[11px] text-[#543EDF] dark:text-[#C6BFFF]">
+                            {m.type === 'order_copy' ? 'ORDER COPY' : 'EMAIL'} • {m.fromName} ({m.fromMobile})
+                          </p>
+                          <p className="font-semibold text-sm truncate">{m.subject}</p>
                         </div>
-                        <div className="text-right shrink-0">
-                          <p className="font-display font-bold text-sm tabular-nums">₹{o.grandTotal.toLocaleString('en-IN')}</p>
-                          <span className="text-[11px] font-semibold text-[#EA580C]">{o.status}</span>
-                        </div>
+                        {!m.read && <span className="px-2 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold shrink-0">NEW</span>}
                       </div>
                     ))}
                   </div>
@@ -639,28 +700,109 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
                 <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="font-display font-bold text-lg">Top Field Executives</h2>
-                    <button type="button" onClick={() => setActiveTab('team')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">Full Team →</button>
+                    <h2 className="font-display font-bold text-lg">Recent Team Attendance</h2>
+                    <button type="button" onClick={() => setActiveTab('attendance')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">View All →</button>
                   </div>
                   <div className="flex flex-col gap-2.5">
-                    {employees.slice(0, 5).map((emp) => (
-                      <div key={emp.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img src={emp.avatar} alt={emp.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm truncate">{emp.name}</p>
-                            <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{emp.role} • {emp.zone}</p>
-                          </div>
+                    {attendance.slice(0, 4).map((a) => (
+                      <div key={a.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm truncate">{a.employeeName} ({a.role})</p>
+                          <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{a.date} • {a.checkInTime} • {a.zone}</p>
                         </div>
-                        <span className="font-mono text-xs font-bold text-[#15803D] dark:text-[#86EFAC] shrink-0">
-                          ₹{(emp.totalSales / 100000).toFixed(2)}L
-                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold shrink-0">{a.status}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
             </>
+          )}
+
+          {activeTab === 'attendance' && (
+            <div className="flex flex-col gap-4">
+              <h2 className="font-display font-bold text-xl">Sales Team Daily Attendance Log</h2>
+              <div className="rounded-2xl border border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#C8C4D3] dark:border-[#35343A] text-xs uppercase text-[#474552] dark:text-[#C8C4D3]">
+                      <th className="p-3">Staff Name</th>
+                      <th className="p-3">Mobile</th>
+                      <th className="p-3">Role &amp; Zone</th>
+                      <th className="p-3">Date &amp; Time</th>
+                      <th className="p-3">Beat / Notes</th>
+                      <th className="p-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#C8C4D3]/40 dark:divide-[#35343A]">
+                    {attendance.map((a) => (
+                      <tr key={a.id}>
+                        <td className="p-3 font-semibold">{a.employeeName}</td>
+                        <td className="p-3 font-mono text-xs">{a.mobile}</td>
+                        <td className="p-3 text-xs">{a.role} • {a.zone}</td>
+                        <td className="p-3 font-mono text-xs">{a.date} • {a.checkInTime}</td>
+                        <td className="p-3 text-xs text-[#474552] dark:text-[#C8C4D3]">{a.notes || '-'}</td>
+                        <td className="p-3">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{a.status}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'inbox' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xl">Emails &amp; Order Copies Received from Sales Team</h2>
+                <span className="text-xs font-mono text-[#543EDF] dark:text-[#C6BFFF]">{inbox.length} total messages</span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {inbox.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-2xl border p-4 flex flex-col gap-2 ${
+                      m.read
+                        ? 'bg-white dark:bg-[#1C1B21] border-[#C8C4D3] dark:border-[#35343A]'
+                        : 'bg-[#FFEDE7]/40 dark:bg-[#7F2B00]/20 border-[#EA580C]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.type === 'order_copy' ? 'bg-[#E4DFFF] text-[#160066]' : 'bg-[#DCFCE7] text-[#14532D]'}`}>
+                          {m.type === 'order_copy' ? 'ORDER COPY' : 'STAFF EMAIL'}
+                        </span>
+                        <span className="font-mono text-xs text-[#474552] dark:text-[#C8C4D3]">
+                          From: {m.fromName} ({m.fromMobile} • {m.fromEmail})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-[#787583]">{new Date(m.createdAt).toLocaleString('en-IN')}</span>
+                        {!m.read && (
+                          <button
+                            type="button"
+                            onClick={() => safeAction(() => onMarkInboxRead(m.id), 'Marked as read')}
+                            className="px-2.5 py-1 rounded-lg bg-[#17076E] text-white text-[11px] font-semibold"
+                          >
+                            Mark Read
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <h3 className="font-display font-bold text-base">{m.subject}</h3>
+                    <p className="text-sm text-[#474552] dark:text-[#C8C4D3] whitespace-pre-line">{m.body}</p>
+                    {m.grandTotal && (
+                      <div className="pt-2 border-t border-[#C8C4D3]/50 dark:border-[#35343A] flex items-center justify-between text-xs font-mono">
+                        <span>Order: {m.orderNo} • Party: {m.partyName}</span>
+                        <strong className="text-[#15803D] dark:text-[#86EFAC]">Amount: ₹{m.grandTotal.toLocaleString('en-IN')}</strong>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           {activeTab === 'orders' && (
@@ -758,23 +900,44 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
           )}
 
           {activeTab === 'team' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {employees.map((e) => (
-                <div key={e.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img src={e.avatar} alt={e.name} className="w-12 h-12 rounded-full object-cover shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{e.code} • {e.role}</p>
-                      <h3 className="font-display font-bold text-base truncate">{e.name}</h3>
-                      <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{e.zone} • Att: {e.attendanceDays}/{e.totalDays}</p>
+            <div className="flex flex-col gap-6">
+              <div>
+                <h2 className="font-display font-bold text-lg mb-3">Registered Sales Staff Mobile Logins ({staffAccounts.length})</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {staffAccounts.map((st) => (
+                    <div key={st.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{st.mobile} • {st.role}</p>
+                        <h3 className="font-display font-bold text-base">{st.name}</h3>
+                        <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{st.email} • {st.zone}</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Active</span>
                     </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-display font-bold text-base text-[#15803D] dark:text-[#86EFAC] tabular-nums">₹{e.totalSales.toLocaleString('en-IN')}</p>
-                    <p className="text-[11px] text-[#474552] dark:text-[#C8C4D3]">Target ₹{(e.monthlyTarget / 100000).toFixed(1)}L</p>
-                  </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div>
+                <h2 className="font-display font-bold text-lg mb-3">Hierarchy Performance Directory</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {employees.map((e) => (
+                    <div key={e.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img src={e.avatar} alt={e.name} className="w-12 h-12 rounded-full object-cover shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{e.code} • {e.role}</p>
+                          <h3 className="font-display font-bold text-base truncate">{e.name}</h3>
+                          <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{e.zone} • Att: {e.attendanceDays}/{e.totalDays}</p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-display font-bold text-base text-[#15803D] dark:text-[#86EFAC] tabular-nums">₹{e.totalSales.toLocaleString('en-IN')}</p>
+                        <p className="text-[11px] text-[#474552] dark:text-[#C8C4D3]">Target ₹{(e.monthlyTarget / 100000).toFixed(1)}L</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
@@ -802,7 +965,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
           {activeTab === 'approvals' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="flex flex-col gap-3">
-                <h2 className="font-display font-bold text-lg">Leave Requests</h2>
+                <h2 className="font-display font-bold text-lg">Leave Requests (Final Approval)</h2>
                 {leaves.map((l) => (
                   <div key={l.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
                     <div className="flex items-center justify-between">
@@ -813,12 +976,12 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{l.leaveType}: {l.reason}</p>
                     <div className="flex justify-end gap-2 pt-2">
                       <button type="button" onClick={() => safeAction(() => onLeaveDecision(l.id, 'Rejected'), 'Leave rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
-                      <button type="button" onClick={() => safeAction(() => onLeaveDecision(l.id, 'Approved'), 'Leave approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Approve</button>
+                      <button type="button" onClick={() => safeAction(() => onLeaveDecision(l.id, 'Approved'), 'Leave approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Final Approve</button>
                     </div>
                   </div>
                 ))}
 
-                <h2 className="font-display font-bold text-lg mt-4">TA / DA Expense Claims</h2>
+                <h2 className="font-display font-bold text-lg mt-4">TA / DA Expense Claims (Final Approval)</h2>
                 {tadas.map((t) => (
                   <div key={t.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
                     <div className="flex items-center justify-between">
@@ -829,7 +992,7 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">TA ₹{t.taAmount} + DA ₹{t.daAmount} = <strong>₹{t.totalAmount}</strong></p>
                     <div className="flex justify-end gap-2 pt-2">
                       <button type="button" onClick={() => safeAction(() => onTadaDecision(t.id, 'Rejected'), 'Claim rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">Reject</button>
-                      <button type="button" onClick={() => safeAction(() => onTadaDecision(t.id, 'Approved'), `Claim approved for ₹${t.totalAmount}`)} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Approve ₹{t.totalAmount}</button>
+                      <button type="button" onClick={() => safeAction(() => onTadaDecision(t.id, 'Approved'), `Claim approved for ₹${t.totalAmount}`)} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Final Approve ₹{t.totalAmount}</button>
                     </div>
                   </div>
                 ))}

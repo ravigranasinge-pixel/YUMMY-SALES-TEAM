@@ -28,19 +28,38 @@ import {
   getSavedFirebaseConfig,
   fetchUserProfile,
   formatFirebaseError,
+  loginWithFirebase,
+  registerWithFirebase,
   doc,
   setDoc,
   updateDoc,
   deleteDoc,
   serverTimestamp,
 } from './lib/firebase';
+import {
+  DEFAULT_STAFF_ACCOUNTS,
+  DEFAULT_ATTENDANCE,
+  DEFAULT_INBOX_MESSAGES,
+  loadPortalState,
+  savePortalState,
+  type StaffAccount,
+  type AttendanceRecord,
+  type InboxMessage,
+} from './lib/portalStore';
 import { PublicWebsite } from './components/PublicWebsite';
 import { AdminBackendPanel } from './components/AdminBackendPanel';
+import { SalesStaffPortal } from './components/SalesStaffPortal';
+
+type AppRoute = 'website' | 'staff' | 'admin';
+
+function resolveRouteFromHash(): AppRoute {
+  if (window.location.hash === '#/admin') return 'admin';
+  if (window.location.hash === '#/staff') return 'staff';
+  return 'website';
+}
 
 export function App() {
-  const [route, setRoute] = useState<'website' | 'admin'>(() =>
-    window.location.hash === '#/admin' ? 'admin' : 'website',
-  );
+  const [route, setRoute] = useState<AppRoute>(resolveRouteFromHash);
   const [dark, setDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem('yf_site_theme') === 'dark';
@@ -53,16 +72,39 @@ export function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [firestoreError, setFirestoreError] = useState<string>('');
-  const [demoMode, setDemoMode] = useState(false);
+  const [adminSession, setAdminSession] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('yf_admin_session') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [activeStaff, setActiveStaff] = useState<StaffAccount | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('yf_active_staff');
+      return raw ? (JSON.parse(raw) as StaffAccount) : null;
+    } catch {
+      return null;
+    }
+  });
 
-  const [products, setProducts] = useState<ProductItem[]>(INITIAL_PRODUCTS);
-  const [employees, setEmployees] = useState<EmployeeItem[]>(INITIAL_EMPLOYEES);
-  const [partners, setPartners] = useState<PartnerItem[]>(INITIAL_PARTNERS);
-  const [orders, setOrders] = useState<OrderItem[]>(INITIAL_ORDERS);
-  const [leaves, setLeaves] = useState<LeaveRequestItem[]>(INITIAL_LEAVES);
-  const [tadas, setTadas] = useState<TadaClaimItem[]>(INITIAL_TADA);
-  const [dsrs, setDsrs] = useState<DsrReportItem[]>(INITIAL_DSR);
-  const [userRoles, setUserRoles] = useState<UserRoleItem[]>(INITIAL_USER_ROLES);
+  const [products, setProducts] = useState<ProductItem[]>(() => loadPortalState('products', INITIAL_PRODUCTS));
+  const [employees, setEmployees] = useState<EmployeeItem[]>(() => loadPortalState('employees', INITIAL_EMPLOYEES));
+  const [partners, setPartners] = useState<PartnerItem[]>(() => loadPortalState('partners', INITIAL_PARTNERS));
+  const [orders, setOrders] = useState<OrderItem[]>(() => loadPortalState('orders', INITIAL_ORDERS));
+  const [leaves, setLeaves] = useState<LeaveRequestItem[]>(() => loadPortalState('leaves', INITIAL_LEAVES));
+  const [tadas, setTadas] = useState<TadaClaimItem[]>(() => loadPortalState('tadas', INITIAL_TADA));
+  const [dsrs, setDsrs] = useState<DsrReportItem[]>(() => loadPortalState('dsrs', INITIAL_DSR));
+  const [userRoles, setUserRoles] = useState<UserRoleItem[]>(() => loadPortalState('userRoles', INITIAL_USER_ROLES));
+  const [staffAccounts, setStaffAccounts] = useState<StaffAccount[]>(() =>
+    loadPortalState('staffAccounts', DEFAULT_STAFF_ACCOUNTS),
+  );
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() =>
+    loadPortalState('attendance', DEFAULT_ATTENDANCE),
+  );
+  const [inbox, setInbox] = useState<InboxMessage[]>(() =>
+    loadPortalState('inbox', DEFAULT_INBOX_MESSAGES),
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -74,9 +116,28 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
-    const onHash = () => setRoute(window.location.hash === '#/admin' ? 'admin' : 'website');
+    const onHash = () => setRoute(resolveRouteFromHash());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      setProducts(loadPortalState('products', INITIAL_PRODUCTS));
+      setOrders(loadPortalState('orders', INITIAL_ORDERS));
+      setLeaves(loadPortalState('leaves', INITIAL_LEAVES));
+      setTadas(loadPortalState('tadas', INITIAL_TADA));
+      setDsrs(loadPortalState('dsrs', INITIAL_DSR));
+      setStaffAccounts(loadPortalState('staffAccounts', DEFAULT_STAFF_ACCOUNTS));
+      setAttendance(loadPortalState('attendance', DEFAULT_ATTENDANCE));
+      setInbox(loadPortalState('inbox', DEFAULT_INBOX_MESSAGES));
+    };
+    window.addEventListener('storage', syncFromStorage);
+    window.addEventListener('yf-portal-sync', syncFromStorage);
+    return () => {
+      window.removeEventListener('storage', syncFromStorage);
+      window.removeEventListener('yf-portal-sync', syncFromStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -114,9 +175,7 @@ export function App() {
 
     const unsubProducts = subscribeCollection<ProductItem>(
       'products',
-      (rows) => {
-        if (rows.length > 0) setProducts(rows);
-      },
+      (rows) => { if (rows.length > 0) setProducts(rows); },
       handleErr,
     );
 
@@ -133,14 +192,146 @@ export function App() {
       subscribeCollection<TadaClaimItem>('tada_claims', (rows) => { if (rows.length > 0) setTadas(rows); }, handleErr),
       subscribeCollection<DsrReportItem>('dsr_reports', (rows) => { if (rows.length > 0) setDsrs(rows); }, handleErr),
       subscribeCollection<UserRoleItem>('users', (rows) => { if (rows.length > 0) setUserRoles(rows); }, handleErr),
+      subscribeCollection<AttendanceRecord>('attendance', (rows) => { if (rows.length > 0) setAttendance(rows); }, handleErr),
+      subscribeCollection<InboxMessage>('inbox_messages', (rows) => { if (rows.length > 0) setInbox(rows); }, handleErr),
     ];
 
     return () => unsubs.forEach((u) => u());
   }, [firebaseUser, configVersion]);
 
-  const navigate = (dest: 'website' | 'admin') => {
-    window.location.hash = dest === 'admin' ? '#/admin' : '#/';
+  const navigate = (dest: AppRoute) => {
+    window.location.hash = dest === 'admin' ? '#/admin' : dest === 'staff' ? '#/staff' : '#/';
     setRoute(dest);
+  };
+
+  const handleStaffLogin = async (mobile: string, password: string) => {
+    const clean = mobile.replace(/\D/g, '').slice(-10);
+    const match = staffAccounts.find((s) => s.mobile.slice(-10) === clean && s.password === password);
+    if (!match) {
+      throw new Error('Invalid mobile number or password. Tap "New Staff Sign Up" to register your mobile number & password.');
+    }
+    if (getSavedFirebaseConfig()) {
+      try {
+        await loginWithFirebase(`${clean}@staff.yummybazar.in`, password);
+      } catch {
+        // Fallback to local/shared auth if user registered locally first
+      }
+    }
+    setActiveStaff(match);
+    sessionStorage.setItem('yf_active_staff', JSON.stringify(match));
+  };
+
+  const handleStaffRegister = async (acc: Omit<StaffAccount, 'id' | 'createdAt'>) => {
+    const existing = staffAccounts.find((s) => s.mobile === acc.mobile);
+    if (existing) {
+      throw new Error('This mobile number is already registered. Please sign in.');
+    }
+    const created: StaffAccount = {
+      ...acc,
+      id: `staff-${Date.now().toString().slice(-6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [created, ...staffAccounts];
+    setStaffAccounts(next);
+    savePortalState({ staffAccounts: next });
+
+    if (getSavedFirebaseConfig()) {
+      try {
+        await registerWithFirebase(`${acc.mobile}@staff.yummybazar.in`, acc.password, acc.name);
+      } catch {
+        // continue seamlessly
+      }
+    }
+    setActiveStaff(created);
+    sessionStorage.setItem('yf_active_staff', JSON.stringify(created));
+  };
+
+  const handleMarkAttendance = async (rec: Omit<AttendanceRecord, 'id'>) => {
+    const item: AttendanceRecord = { ...rec, id: `ATT-${Date.now().toString().slice(-5)}` };
+    const next = [item, ...attendance];
+    setAttendance(next);
+    savePortalState({ attendance: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'attendance', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleSubmitLeave = async (req: Omit<LeaveRequestItem, 'id' | 'code' | 'status'>) => {
+    const code = `LV-${Math.floor(110 + Math.random() * 800)}`;
+    const item: LeaveRequestItem = { ...req, id: code, code, status: 'Pending' };
+    const next = [item, ...leaves];
+    setLeaves(next);
+    savePortalState({ leaves: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'leave_requests', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleSubmitTada = async (claim: Omit<TadaClaimItem, 'id' | 'claimNo' | 'status'>) => {
+    const num = Math.floor(890 + Math.random() * 900);
+    const item: TadaClaimItem = {
+      ...claim,
+      id: `TADA-${num}`,
+      claimNo: `TA/DA-${num}`,
+      status: 'Pending',
+    };
+    const next = [item, ...tadas];
+    setTadas(next);
+    savePortalState({ tadas: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'tada_claims', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleSubmitDsr = async (dsr: Omit<DsrReportItem, 'id' | 'dsrNo'>) => {
+    const id = `DSR-${Date.now().toString().slice(-5)}`;
+    const item: DsrReportItem = { ...dsr, id, dsrNo: id };
+    const next = [item, ...dsrs];
+    setDsrs(next);
+    savePortalState({ dsrs: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'dsr_reports', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleSendEmailToAdmin = async (msg: Omit<InboxMessage, 'id' | 'read' | 'createdAt'>) => {
+    const item: InboxMessage = {
+      ...msg,
+      id: `MSG-${Date.now().toString().slice(-5)}`,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [item, ...inbox];
+    setInbox(next);
+    savePortalState({ inbox: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'inbox_messages', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
   };
 
   const handleCreateOrder = async (orderData: Omit<OrderItem, 'id' | 'createdAt'>) => {
@@ -150,7 +341,9 @@ export function App() {
       id,
       createdAt: new Date().toISOString(),
     };
-    setOrders((prev) => [newOrder, ...prev]);
+    const nextOrders = [newOrder, ...orders];
+    setOrders(nextOrders);
+    savePortalState({ orders: nextOrders });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await setDoc(doc(db, 'orders', id), {
@@ -161,8 +354,28 @@ export function App() {
     }
   };
 
+  const handleCreateOrderWithCopy = async (
+    orderData: Omit<OrderItem, 'id' | 'createdAt'>,
+    staff: StaffAccount,
+  ) => {
+    await handleCreateOrder(orderData);
+    await handleSendEmailToAdmin({
+      type: 'order_copy',
+      fromName: staff.name,
+      fromMobile: staff.mobile,
+      fromEmail: staff.email,
+      subject: `Order Copy ${orderData.orderNo} — ${orderData.partyName} (₹${orderData.grandTotal.toLocaleString('en-IN')})`,
+      body: `Tier: ${orderData.tier} | Payment: ${orderData.paymentTerms} | Boxes: ${orderData.boxesCount} | Subtotal: ₹${orderData.subtotal} | GST: ₹${orderData.gstTotal} | Total: ₹${orderData.grandTotal}\nDetails: ${orderData.notes || ''}`,
+      orderNo: orderData.orderNo,
+      partyName: orderData.partyName,
+      grandTotal: orderData.grandTotal,
+    });
+  };
+
   const handleUpdateOrderStatus = async (id: string, status: OrderStatus) => {
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+    const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
+    setOrders(next);
+    savePortalState({ orders: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await updateDoc(doc(db, 'orders', id), { status, updatedAt: serverTimestamp() });
@@ -170,11 +383,10 @@ export function App() {
   };
 
   const handleSaveProduct = async (product: ProductItem) => {
-    setProducts((prev) => {
-      const idx = prev.findIndex((p) => p.id === product.id);
-      if (idx >= 0) return prev.map((p) => (p.id === product.id ? product : p));
-      return [product, ...prev];
-    });
+    const idx = products.findIndex((p) => p.id === product.id);
+    const next = idx >= 0 ? products.map((p) => (p.id === product.id ? product : p)) : [product, ...products];
+    setProducts(next);
+    savePortalState({ products: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await setDoc(doc(db, 'products', product.id), { ...product, updatedAt: serverTimestamp() }, { merge: true });
@@ -182,7 +394,9 @@ export function App() {
   };
 
   const handleDeleteProduct = async (id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    const next = products.filter((p) => p.id !== id);
+    setProducts(next);
+    savePortalState({ products: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await deleteDoc(doc(db, 'products', id));
@@ -190,7 +404,9 @@ export function App() {
   };
 
   const handleLeaveDecision = async (id: string, status: 'Approved' | 'Rejected') => {
-    setLeaves((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+    const next = leaves.map((l) => (l.id === id ? { ...l, status } : l));
+    setLeaves(next);
+    savePortalState({ leaves: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await updateDoc(doc(db, 'leave_requests', id), {
@@ -202,7 +418,9 @@ export function App() {
   };
 
   const handleTadaDecision = async (id: string, status: 'Approved' | 'Rejected') => {
-    setTadas((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+    const next = tadas.map((t) => (t.id === id ? { ...t, status } : t));
+    setTadas(next);
+    savePortalState({ tadas: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await updateDoc(doc(db, 'tada_claims', id), {
@@ -214,10 +432,22 @@ export function App() {
   };
 
   const handleUpdateUserRole = async (uid: string, role: UserRoleItem['role']) => {
-    setUserRoles((prev) => prev.map((u) => (u.uid === uid ? { ...u, role } : u)));
+    const next = userRoles.map((u) => (u.uid === uid ? { ...u, role } : u));
+    setUserRoles(next);
+    savePortalState({ userRoles: next });
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await updateDoc(doc(db, 'users', uid), { role, updatedAt: serverTimestamp() });
+    }
+  };
+
+  const handleMarkInboxRead = async (id: string) => {
+    const next = inbox.map((m) => (m.id === id ? { ...m, read: true } : m));
+    setInbox(next);
+    savePortalState({ inbox: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await updateDoc(doc(db, 'inbox_messages', id), { read: true, updatedAt: serverTimestamp() });
     }
   };
 
@@ -227,19 +457,56 @@ export function App() {
     url: './downloads/yummy-foods-sales.apk',
   };
 
+  if (route === 'staff') {
+    return (
+      <SalesStaffPortal
+        dark={dark}
+        onToggleTheme={() => setDark((d) => !d)}
+        onBackToWebsite={() => navigate('website')}
+        onOpenAdmin={() => navigate('admin')}
+        staffAccounts={staffAccounts}
+        activeStaff={activeStaff}
+        onStaffLogin={handleStaffLogin}
+        onStaffRegister={handleStaffRegister}
+        onStaffLogout={() => {
+          setActiveStaff(null);
+          sessionStorage.removeItem('yf_active_staff');
+        }}
+        products={products}
+        orders={orders}
+        leaves={leaves}
+        tadas={tadas}
+        attendance={attendance}
+        onMarkAttendance={handleMarkAttendance}
+        onSubmitLeave={handleSubmitLeave}
+        onSubmitTada={handleSubmitTada}
+        onSubmitDsr={handleSubmitDsr}
+        onCreateOrderWithCopy={handleCreateOrderWithCopy}
+        onSendEmailToAdmin={handleSendEmailToAdmin}
+      />
+    );
+  }
+
   if (route === 'admin') {
     return (
       <AdminBackendPanel
         dark={dark}
         onToggleTheme={() => setDark((d) => !d)}
         onBackToWebsite={() => navigate('website')}
+        onOpenStaffPortal={() => navigate('staff')}
         firebaseConfigured={Boolean(getSavedFirebaseConfig())}
         firebaseUser={firebaseUser}
         currentUserRole={currentUserRole}
         firestoreError={firestoreError}
-        demoMode={demoMode}
-        onEnterDemo={() => setDemoMode(true)}
-        onExitDemo={() => setDemoMode(false)}
+        adminSession={adminSession}
+        onMasterAdminLogin={() => {
+          setAdminSession(true);
+          sessionStorage.setItem('yf_admin_session', '1');
+        }}
+        onAdminLogout={() => {
+          setAdminSession(false);
+          sessionStorage.removeItem('yf_admin_session');
+        }}
         products={products}
         employees={employees}
         partners={partners}
@@ -248,6 +515,9 @@ export function App() {
         tadas={tadas}
         dsrs={dsrs}
         userRoles={userRoles}
+        staffAccounts={staffAccounts}
+        attendance={attendance}
+        inbox={inbox}
         onCreateOrder={handleCreateOrder}
         onUpdateOrderStatus={handleUpdateOrderStatus}
         onSaveProduct={handleSaveProduct}
@@ -255,6 +525,7 @@ export function App() {
         onLeaveDecision={handleLeaveDecision}
         onTadaDecision={handleTadaDecision}
         onUpdateUserRole={handleUpdateUserRole}
+        onMarkInboxRead={handleMarkInboxRead}
         apkUrl={apkInfo.url}
       />
     );
@@ -265,6 +536,7 @@ export function App() {
       products={products}
       dark={dark}
       onToggleTheme={() => setDark((d) => !d)}
+      onOpenStaff={() => navigate('staff')}
       onOpenAdmin={() => navigate('admin')}
       apkInfo={apkInfo}
     />

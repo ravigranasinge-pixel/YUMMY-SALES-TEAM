@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/adminbackendpanel.tsx","./src/components/publicwebsite.tsx","./src/data/seeddata.ts","./src/lib/firebase.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/adminbackendpanel.tsx","./src/components/publicwebsite.tsx","./src/components/salesstaffportal.tsx","./src/data/seeddata.ts","./src/lib/firebase.ts","./src/lib/portalstore.ts"],"version":"5.9.3"}

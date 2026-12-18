@@ -288,6 +288,43 @@ service cloud.firestore {
     //   - metadata: map (optional, <= 20 keys)
     //   - createdAt: timestamp (optional, immutable)
     //
+    // Collection: attendance
+    // Document ID: {attId}
+    // Fields:
+    //   - id: string (optional, 1..80 chars)
+    //   - createdByUid: string (required, must equal auth.uid on create, immutable)
+    //   - employeeCode: string (optional, <= 32 chars)
+    //   - employeeName: string (required, 1..100 chars)
+    //   - mobile: string (optional, <= 24 chars)
+    //   - role: string (optional, staff role)
+    //   - zone: string (optional, <= 80 chars)
+    //   - date: timestamp or string (required, string 4..40 chars)
+    //   - checkInTime: timestamp or string (optional, string <= 40 chars)
+    //   - checkOutTime: timestamp or string (optional, string <= 40 chars)
+    //   - status: string (required, 'Present' | 'Checked Out' | 'Half Day' | 'Field Visit')
+    //   - notes: string (optional, <= 1000 chars)
+    //   - createdAt: timestamp or ISO string (optional, immutable)
+    //   - updatedAt: timestamp or ISO string (optional)
+    //
+    // Collection: inbox_messages
+    // Document ID: {msgId}
+    // Fields:
+    //   - id: string (optional, 1..80 chars)
+    //   - createdByUid: string (required, must equal auth.uid on create, immutable)
+    //   - type: string (required, 'order_copy' | 'email' | 'dsr_copy')
+    //   - fromName: string (optional, <= 100 chars)
+    //   - fromMobile: string (optional, <= 24 chars)
+    //   - fromEmail: string (optional, valid email <= 150 chars)
+    //   - toEmail: string (optional, valid email <= 150 chars)
+    //   - subject: string (required, 1..200 chars)
+    //   - body: string (optional, <= 10000 chars)
+    //   - orderNo: string (optional, <= 40 chars)
+    //   - partyName: string (optional, <= 120 chars)
+    //   - grandTotal: number (optional, >= 0 && <= 100000000)
+    //   - read: bool (optional)
+    //   - createdAt: timestamp or ISO string (optional, immutable)
+    //   - updatedAt: timestamp or ISO string (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -434,6 +471,13 @@ service cloud.firestore {
         data[field] == null ||
         data[field] is timestamp ||
         (data[field] is string && data[field].size() >= 4 && data[field].size() <= 40);
+    }
+
+    function isValidOptionalDateTimeOrEmpty(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is timestamp ||
+        (data[field] is string && data[field].size() <= 40);
     }
 
     function isValidOptionalList(data, field, maxSize) {
@@ -846,6 +890,53 @@ service cloud.firestore {
         isValidOptionalTimestamp(data, 'createdAt');
     }
 
+    function isValidAttendance(data) {
+      return hasRequiredFields(data, ['createdByUid', 'employeeName', 'date', 'status']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'createdByUid', 'employeeCode', 'employeeName', 'mobile',
+          'role', 'zone', 'date', 'checkInTime', 'checkOutTime', 'status',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 80) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        isValidOptionalString(data, 'employeeCode', 0, 32) &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 100 &&
+        isValidOptionalString(data, 'mobile', 0, 24) &&
+        isValidOptionalStaffRole(data, 'role') &&
+        isValidOptionalString(data, 'zone', 0, 80) &&
+        (data.date is timestamp || (data.date is string && data.date.size() >= 4 && data.date.size() <= 40)) &&
+        isValidOptionalDateTimeOrEmpty(data, 'checkInTime') &&
+        isValidOptionalDateTimeOrEmpty(data, 'checkOutTime') &&
+        data.status in ['Present', 'Checked Out', 'Half Day', 'Field Visit'] &&
+        isValidOptionalString(data, 'notes', 0, 1000) &&
+        isValidOptionalDateOrTimestamp(data, 'createdAt') &&
+        isValidOptionalDateOrTimestamp(data, 'updatedAt');
+    }
+
+    function isValidInboxMessage(data) {
+      return hasRequiredFields(data, ['createdByUid', 'type', 'subject']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'createdByUid', 'type', 'fromName', 'fromMobile', 'fromEmail',
+          'toEmail', 'subject', 'body', 'orderNo', 'partyName', 'grandTotal',
+          'read', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 80) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.type in ['order_copy', 'email', 'dsr_copy'] &&
+        isValidOptionalString(data, 'fromName', 0, 100) &&
+        isValidOptionalString(data, 'fromMobile', 0, 24) &&
+        isValidOptionalEmail(data, 'fromEmail') &&
+        isValidOptionalEmail(data, 'toEmail') &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        isValidOptionalString(data, 'body', 0, 10000) &&
+        isValidOptionalString(data, 'orderNo', 0, 40) &&
+        isValidOptionalString(data, 'partyName', 0, 120) &&
+        isValidOptionalNumberRange(data, 'grandTotal', 0, 100000000) &&
+        isValidOptionalBool(data, 'read') &&
+        isValidOptionalDateOrTimestamp(data, 'createdAt') &&
+        isValidOptionalDateOrTimestamp(data, 'updatedAt');
+    }
+
     // ===============================================================
     // 1. users/{uid}
     // ===============================================================
@@ -1142,7 +1233,53 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // 10. Default Deny
+    // 10. attendance/{attId}
+    // ===============================================================
+
+    match /attendance/{attId} {
+      allow read: if isSignedIn() &&
+        isActiveUser() &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isActiveUser() &&
+        isValidAttendance(request.resource.data) &&
+        request.resource.data.createdByUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+        isActiveUser() &&
+        isValidAttendance(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdByUid', 'createdAt']) &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 11. inbox_messages/{msgId}
+    // ===============================================================
+
+    match /inbox_messages/{msgId} {
+      allow read: if isSignedIn() &&
+        isActiveUser() &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isActiveUser() &&
+        isValidInboxMessage(request.resource.data) &&
+        request.resource.data.createdByUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+        isActiveUser() &&
+        isValidInboxMessage(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdByUid', 'createdAt']) &&
+        (isAdmin() || isManager());
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 12. Default Deny
     // ===============================================================
 
     match /{document=**} {
