@@ -21,8 +21,13 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/portal/
+    - assets/portal/assets/
+    - assets/portal/images/
+    - assets/portal/images/products/
     - assets/web/shared/
     - assets/web/shared/images/
+    - assets/web/shared/images/products/
     - assets/web/yummy_foods_sales_dashboard/
     - assets/web/hierarchy_role_admin_panel/
     - assets/web/sales_team_leaderboard/

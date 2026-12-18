@@ -9,6 +9,7 @@ import type {
   UserRoleItem,
   PriceTier,
   StaffRole,
+  StaffLifecycleStatus,
 } from '../data/seedData';
 
 export interface StaffAccount {
@@ -18,8 +19,11 @@ export interface StaffAccount {
   name: string;
   email: string;
   role: StaffRole | 'Partner';
+  status: StaffLifecycleStatus;
+  managerMobile?: string;
   partnerTier?: PriceTier;
   zone: string;
+  photoUrl?: string;
   createdAt: string;
 }
 
@@ -35,6 +39,8 @@ export interface AttendanceRecord {
   considered: boolean;
   selfieUrl?: string;
   gpsCoords?: string;
+  gpsAccuracyMeters?: number;
+  liveCameraVerified?: boolean;
   status: 'Outdoor Verified' | 'Present' | 'Checked Out' | 'Field Visit' | 'Not Considered';
   notes?: string;
 }
@@ -46,8 +52,13 @@ export interface RoutePlanRecord {
   role: string;
   date: string;
   routeName: string;
+  startLocation?: string;
+  endLocation?: string;
   travelMode: string;
   estimatedKm: number;
+  coveredKm?: number;
+  currentPlace?: string;
+  checkpoints?: Array<{ label: string; gpsCoords: string; reachedAt: string }>;
   plannedTasks: string[];
   remarks: string;
   status: 'Active' | 'Completed';
@@ -93,6 +104,19 @@ export interface InboxMessage {
   createdAt: string;
 }
 
+export interface AdminQuestionRecord {
+  id: string;
+  staffMobile: string;
+  staffName: string;
+  staffRole: string;
+  subject: string;
+  question: string;
+  raisedBy: string;
+  status: 'Open' | 'Answered' | 'Resolved';
+  staffReply?: string;
+  createdAt: string;
+}
+
 export const DAILY_PLAN_CHECKLIST_OPTIONS = [
   'Appointing C&F Agency',
   'Appointing Super Stockiest (SS)',
@@ -116,7 +140,9 @@ export const DEFAULT_STAFF_ACCOUNTS: StaffAccount[] = [
     name: 'Rajesh Kulkarni',
     email: 'rajesh.k@yummybazar.in',
     role: 'ZSM',
+    status: 'Active',
     zone: 'Western Maharashtra Zone',
+    photoUrl: './images/avatar_rajesh.png',
     createdAt: '2026-12-01T09:00:00Z',
   },
   {
@@ -126,7 +152,36 @@ export const DEFAULT_STAFF_ACCOUNTS: StaffAccount[] = [
     name: 'Priya Sharma',
     email: 'priya.s@yummybazar.in',
     role: 'ASM',
+    status: 'Active',
+    managerMobile: '9822011223',
     zone: 'Pune & Satara Area',
+    photoUrl: './images/avatar_priya.png',
+    createdAt: '2026-12-01T09:00:00Z',
+  },
+  {
+    id: 'staff-suresh',
+    mobile: '9765422110',
+    password: '123456',
+    name: 'Suresh Pawar',
+    email: 'suresh.p@yummybazar.in',
+    role: 'ASM',
+    status: 'Active',
+    managerMobile: '9822011223',
+    zone: 'Kolhapur & Sangli Area',
+    photoUrl: './images/avatar_amit.png',
+    createdAt: '2026-12-01T09:00:00Z',
+  },
+  {
+    id: 'staff-amit',
+    mobile: '9850012345',
+    password: '123456',
+    name: 'Amit Patil',
+    email: 'amit.p@yummybazar.in',
+    role: 'SO',
+    status: 'Active',
+    managerMobile: '9890133445',
+    zone: 'Satara District',
+    photoUrl: './images/avatar_amit.png',
     createdAt: '2026-12-01T09:00:00Z',
   },
   {
@@ -136,7 +191,23 @@ export const DEFAULT_STAFF_ACCOUNTS: StaffAccount[] = [
     name: 'Rohan Jadhav',
     email: 'rohan.j@yummybazar.in',
     role: 'SR',
+    status: 'Active',
+    managerMobile: '9850012345',
     zone: 'Wai & Panchgani Beat',
+    photoUrl: './images/avatar_rohan.png',
+    createdAt: '2026-12-01T09:00:00Z',
+  },
+  {
+    id: 'staff-sneha',
+    mobile: '9822977665',
+    password: '123456',
+    name: 'Sneha Deshpande',
+    email: 'sneha.d@yummybazar.in',
+    role: 'SR',
+    status: 'Active',
+    managerMobile: '9765422110',
+    zone: 'Kolhapur City Beat',
+    photoUrl: './images/avatar_sneha.png',
     createdAt: '2026-12-01T09:00:00Z',
   },
 ];
@@ -152,6 +223,8 @@ export const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
     checkInTime: '09:12 AM',
     workMode: 'Outdoor',
     considered: true,
+    liveCameraVerified: true,
+    gpsAccuracyMeters: 14,
     gpsCoords: '17.6805, 74.0183',
     status: 'Outdoor Verified',
     notes: 'Satara & Karad Distributor Audit',
@@ -166,6 +239,8 @@ export const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
     checkInTime: '09:28 AM',
     workMode: 'Outdoor',
     considered: true,
+    liveCameraVerified: true,
+    gpsAccuracyMeters: 18,
     gpsCoords: '18.5074, 73.8077',
     status: 'Outdoor Verified',
     notes: 'Kothrud SS & Distributor Visit',
@@ -180,6 +255,8 @@ export const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
     checkInTime: '09:40 AM',
     workMode: 'Outdoor',
     considered: true,
+    liveCameraVerified: true,
+    gpsAccuracyMeters: 12,
     gpsCoords: '17.9522, 73.8906',
     status: 'Outdoor Verified',
     notes: '18 retail outlets scheduled',
@@ -194,8 +271,16 @@ export const DEFAULT_ROUTE_PLANS: RoutePlanRecord[] = [
     role: 'ZSM',
     date: '2026-12-18',
     routeName: 'Satara HQ → Wai → Karad',
+    startLocation: 'Satara MIDC HQ',
+    endLocation: 'Karad Market Yard',
     travelMode: 'Four-Wheeler',
     estimatedKm: 92,
+    coveredKm: 54,
+    currentPlace: 'Wai MIDC Check-point',
+    checkpoints: [
+      { label: 'Satara MIDC HQ (Start)', gpsCoords: '17.6805, 74.0183', reachedAt: '09:15 AM' },
+      { label: 'Sahyadri C&F Depot, Wai', gpsCoords: '17.9522, 73.8906', reachedAt: '11:05 AM' },
+    ],
     plannedTasks: [
       'Meeting at C&F / SS / Distributor',
       'Visiting SS to Submit Distributor Forms',
@@ -205,7 +290,7 @@ export const DEFAULT_ROUTE_PLANS: RoutePlanRecord[] = [
     remarks: 'Reviewing Sahyadri C&F floor stock & collecting Mahalaxmi Dist. agreement form.',
     status: 'Active',
     activatedAt: '09:15 AM',
-    gpsCoords: '17.6805, 74.0183',
+    gpsCoords: '17.9522, 73.8906',
   },
   {
     id: 'RP-102',
@@ -214,8 +299,16 @@ export const DEFAULT_ROUTE_PLANS: RoutePlanRecord[] = [
     role: 'SR',
     date: '2026-12-18',
     routeName: 'Wai Market → Panchgani → Bavdhan',
+    startLocation: 'Wai Main Stand',
+    endLocation: 'Panchgani Table Land Market',
     travelMode: 'Two-Wheeler',
     estimatedKm: 64,
+    coveredKm: 32,
+    currentPlace: 'Wai Ganpati Ali Retail Beat',
+    checkpoints: [
+      { label: 'Mahalaxmi Distributors, Wai', gpsCoords: '17.9522, 73.8906', reachedAt: '09:45 AM' },
+      { label: 'Shree Ganesh Kirana, Wai', gpsCoords: '17.9510, 73.8895', reachedAt: '10:30 AM' },
+    ],
     plannedTasks: [
       'Getting Orders from Partners / Retailers',
       'New Retailer Onboarding & Shelf Display',
@@ -224,7 +317,7 @@ export const DEFAULT_ROUTE_PLANS: RoutePlanRecord[] = [
     remarks: 'Targeting 18 retail bills and 2 new kirana onboardings.',
     status: 'Active',
     activatedAt: '09:44 AM',
-    gpsCoords: '17.9522, 73.8906',
+    gpsCoords: '17.9510, 73.8895',
   },
 ];
 
@@ -271,10 +364,10 @@ export const DEFAULT_INBOX_MESSAGES: InboxMessage[] = [
     fromName: 'Rajesh Kulkarni',
     fromMobile: '9822011223',
     fromEmail: 'rajesh.k@yummybazar.in',
-    subject: 'Order Copy #SO-4821 — Mahalaxmi Supermart (₹48,500)',
+    subject: 'Order Copy #SO-4821 — Mahalaxmi Distributors (₹48,500)',
     body: 'Tier: DIST | Payment: 15-Day Credit | Boxes: 24 | Notes: 24 Cases Spices & Pickles',
     orderNo: '#SO-4821',
-    partyName: 'Mahalaxmi Supermart',
+    partyName: 'Mahalaxmi Distributors',
     grandTotal: 48500,
     read: false,
     createdAt: '2026-12-18T09:15:00Z',
@@ -292,6 +385,20 @@ export const DEFAULT_INBOX_MESSAGES: InboxMessage[] = [
   },
 ];
 
+export const DEFAULT_ADMIN_QUESTIONS: AdminQuestionRecord[] = [
+  {
+    id: 'AQ-101',
+    staffMobile: '9765088991',
+    staffName: 'Rohan Jadhav',
+    staffRole: 'SR',
+    subject: 'Panchgani Route ETA & Distributor Outstanding',
+    question: 'Please confirm why Shree Ganesh Kirana ₹12,400 outstanding was carried over from last week and upload signed collection receipt.',
+    raisedBy: 'Master Admin',
+    status: 'Open',
+    createdAt: '2026-12-18T08:45:00Z',
+  },
+];
+
 export interface UnifiedPortalState {
   products: ProductItem[];
   employees: EmployeeItem[];
@@ -306,9 +413,10 @@ export interface UnifiedPortalState {
   routePlans: RoutePlanRecord[];
   fieldVisits: FieldVisitRecord[];
   inbox: InboxMessage[];
+  adminQuestions: AdminQuestionRecord[];
 }
 
-export const PORTAL_STORAGE_KEY = 'yf_unified_portal_v1';
+export const PORTAL_STORAGE_KEY = 'yf_unified_portal_v2';
 
 export function loadPortalState<T extends keyof UnifiedPortalState>(
   key: T,
@@ -334,4 +442,41 @@ export function savePortalState(partial: Partial<UnifiedPortalState>) {
   } catch {
     // ignore storage errors
   }
+}
+
+/** Converts a Rupee integer to Indian English words (e.g., Forty Eight Thousand Five Hundred Rupees Only) */
+export function numberToIndianRupeesWords(amount: number): string {
+  const num = Math.round(amount);
+  if (!Number.isFinite(num) || num <= 0) return 'Zero Rupees Only';
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (n: number): string => {
+    if (n === 0) return '';
+    if (n < 20) return ones[n];
+    return `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`.trim();
+  };
+
+  const threeDigits = (n: number): string => {
+    if (n === 0) return '';
+    const h = Math.floor(n / 100);
+    const rest = n % 100;
+    return `${h ? ones[h] + ' Hundred' : ''}${h && rest ? ' ' : ''}${twoDigits(rest)}`.trim();
+  };
+
+  const crore = Math.floor(num / 10000000);
+  const lakh = Math.floor((num % 10000000) / 100000);
+  const thousand = Math.floor((num % 100000) / 1000);
+  const remainder = num % 1000;
+
+  const parts: string[] = [];
+  if (crore) parts.push(`${twoDigits(crore)} Crore`);
+  if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+  if (remainder) parts.push(threeDigits(remainder));
+
+  return `${parts.join(' ').trim()} Rupees Only`;
 }

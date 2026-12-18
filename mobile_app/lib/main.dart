@@ -77,13 +77,20 @@ class _YummyWebShellPageState extends State<YummyWebShellPage> {
         try {
           var reqPath = request.uri.path;
           if (reqPath == '/' || reqPath.isEmpty) {
-            reqPath = '/yummy_foods_sales_dashboard/code.html';
+            reqPath = '/index.html';
           }
           if (reqPath.startsWith('/')) {
             reqPath = reqPath.substring(1);
           }
-          final assetKey = 'assets/web/$reqPath';
-          final data = await rootBundle.load(assetKey);
+          final String assetKey = reqPath.startsWith('app/')
+              ? 'assets/web/${reqPath.substring(4)}'
+              : 'assets/portal/$reqPath';
+          ByteData data;
+          try {
+            data = await rootBundle.load(assetKey);
+          } catch (_) {
+            data = await rootBundle.load('assets/web/$reqPath');
+          }
           final bytes = data.buffer.asUint8List();
           request.response.headers.set(
             HttpHeaders.contentTypeHeader,
@@ -98,8 +105,7 @@ class _YummyWebShellPageState extends State<YummyWebShellPage> {
         }
       });
 
-      final baseUrl =
-          'http://127.0.0.1:${server.port}/yummy_foods_sales_dashboard/code.html';
+      final baseUrl = 'http://127.0.0.1:${server.port}/index.html';
 
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)

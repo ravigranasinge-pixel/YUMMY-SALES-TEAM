@@ -15,14 +15,25 @@ import {
   Globe,
   Package,
   Users,
-  ArrowRight,
   ChevronRight,
   Lock,
   Unlock,
   Home,
   ArrowLeft,
+  BookOpen,
+  ShoppingCart,
+  Trophy,
+  FileDown,
 } from 'lucide-react';
-import { APP_SCREENS, type ProductItem, type ProductCategory, type PriceTier } from '../data/seedData';
+import {
+  APP_SCREENS,
+  BROCHURE_PDF_URL,
+  COMPANY_WEBSITE_URL,
+  type ProductItem,
+  type ProductCategory,
+  type PriceTier,
+} from '../data/seedData';
+import { downloadAdminSyncedPriceListPdf, getTierRate } from '../lib/exports';
 
 interface PublicWebsiteProps {
   products: ProductItem[];
@@ -32,6 +43,11 @@ interface PublicWebsiteProps {
   onToggleTheme: () => void;
   onOpenStaff: () => void;
   onOpenAdmin: () => void;
+  onOpenCategory: (cat: ProductCategory) => void;
+  onOpenCatalogue: () => void;
+  onOpenOrderForm: () => void;
+  onOpenLeaderboard: () => void;
+  onOpenHierarchy: () => void;
   apkInfo: {
     version: string;
     sizeLabel: string;
@@ -39,42 +55,50 @@ interface PublicWebsiteProps {
   };
 }
 
-const CATEGORIES: { key: ProductCategory; title: string; subtitle: string; skus: string; share: string; img: string; badge: string }[] = [
+const CATEGORIES: {
+  key: ProductCategory;
+  title: string;
+  subtitle: string;
+  skus: string;
+  share: string;
+  img: string;
+  badge: string;
+}[] = [
   {
     key: 'Spices',
     title: 'Spices & Masalas',
-    subtitle: 'Garam Masala, Pav Bhaji, Chicken, Mutton, Biryani, Kanda Lasun & Pure Powders',
-    skus: '38 Active SKUs',
+    subtitle: 'Garam Masala, Pav Bhaji, Chicken 65, Mutton, Biryani, Kanda Lasun & Chutneys',
+    skus: '14 Active SKUs',
     share: '42% Revenue',
-    img: './images/cat_spices.png',
-    badge: '5% GST',
+    img: './images/products/IMG-20260409-WA0012.jpg',
+    badge: '5% - 12% GST',
   },
   {
     key: 'Premix',
     title: 'Instant Premix Foods',
-    subtitle: 'Rava Upma, Rava Shira, Kanda Phove, Masala Tea, Gulab Jamun & Khamman Dhokla',
-    skus: '22 Active SKUs',
+    subtitle: 'Upma, Shira, Pohe, Rice Idli, Dhokla, Gulab Jamun, Tea, Soups & Falooda',
+    skus: '29 Active SKUs',
     share: '24% Revenue',
-    img: './images/cat_premix.png',
+    img: './images/products/IMG-20260408-WA0055.jpg',
     badge: '18% GST',
   },
   {
     key: 'Pickles',
     title: 'Traditional Pickles',
-    subtitle: 'Authentic Mango, Mixed & Spicy Lime Pickles packed in hygienic retail jars & boxes',
-    skus: '18 Active SKUs',
+    subtitle: 'Mango, Mixed, Lemon, Mirchi Nimbu & Sweet Lemon Pickles in 200g retail jars',
+    skus: '5 Active SKUs',
     share: '19% Revenue',
-    img: './images/cat_pickles.png',
+    img: './images/products/IMG-20260408-WA0022.jpg',
     badge: '12% GST',
   },
   {
     key: 'Noodles',
     title: 'Masala & Hakka Noodles',
-    subtitle: 'Yummy Noodles 70g & Hakka Noodles 120g high-velocity retail cartons',
-    skus: '14 Active SKUs',
+    subtitle: 'Veg Hakka Noodles 120g, Yummy Masala 70g & ₹5 instant noodle cartons',
+    skus: '3 Active SKUs',
     share: '15% Revenue',
-    img: './images/cat_noodles.png',
-    badge: '18% GST',
+    img: './images/products/Photoroom-20241203_192046.png',
+    badge: '5% GST',
   },
 ];
 
@@ -86,6 +110,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   onToggleTheme,
   onOpenStaff,
   onOpenAdmin,
+  onOpenCategory,
+  onOpenCatalogue,
+  onOpenOrderForm,
+  onOpenLeaderboard,
+  onOpenHierarchy,
   apkInfo,
 }) => {
   const [selectedCat, setSelectedCat] = useState<'All' | ProductCategory>('All');
@@ -93,13 +122,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [activeScreen, setActiveScreen] = useState(APP_SCREENS[0]);
 
   const filteredProducts = products.filter((p) => selectedCat === 'All' || p.cat === selectedCat);
-
-  const getTierPrice = (p: ProductItem) => {
-    if (selectedTier === 'CNF') return p.cnfRate;
-    if (selectedTier === 'SS') return p.ssRate;
-    if (selectedTier === 'DIST') return p.distRate;
-    return p.retRate;
-  };
+  const isLocalApp = window.location.protocol === 'file:' || window.location.hostname === '127.0.0.1';
+  const brochureHref = isLocalApp
+    ? 'https://ravigranasinge-pixel.github.io/YUMMY-SALES-TEAM/brochures/yummy-foods-brochure.pdf'
+    : BROCHURE_PDF_URL;
 
   const tierLabel = {
     CNF: 'C&F Rate',
@@ -124,8 +150,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] transition-colors">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#C8C4D3]/70 dark:border-[#35343A] bg-white/90 dark:bg-[#1C1B21]/90 backdrop-blur-md">
+      {/* Top Navbar (No APK button & No Admin button per instructions) */}
+      <header className="sticky top-0 z-40 border-b border-[#C8C4D3]/70 dark:border-[#35343A] bg-white/95 dark:bg-[#1C1B21]/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -138,18 +164,37 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <Home className="w-3.5 h-3.5 text-[#EA580C]" />
               <span>Home</span>
             </button>
-            <img src="./images/logo.png" alt="YUMMY FOODS" className="w-10 h-10 rounded-xl object-cover border border-[#C8C4D3] dark:border-[#474552] bg-white" />
+            <img
+              src="./images/logo.png"
+              alt="YUMMY FOODS"
+              className="w-10 h-10 rounded-full object-cover border border-amber-400 bg-white"
+            />
             <div>
-              <p className="font-display font-bold text-base tracking-tight text-[#17076E] dark:text-[#C4C0FF]">YUMMY FOODS</p>
-              <p className="text-xs font-medium text-[#474552] dark:text-[#C8C4D3]">Spice &amp; Food Manufacturer</p>
+              <p className="font-display font-bold text-base tracking-tight text-[#17076E] dark:text-[#C4C0FF]">
+                YUMMY FOODS
+              </p>
+              <p className="text-[11px] font-medium text-[#474552] dark:text-[#C8C4D3]">
+                We Make Cooking Easier...
+              </p>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#474552] dark:text-[#C8C4D3]">
-            <a href="#products" className="hover:text-[#4225CE] dark:hover:text-[#C6BFFF] transition-colors">Products</a>
-            <a href="#mobile-app" className="hover:text-[#4225CE] dark:hover:text-[#C6BFFF] transition-colors">Mobile App (.APK)</a>
-            <a href="#network" className="hover:text-[#4225CE] dark:hover:text-[#C6BFFF] transition-colors">Sales Network</a>
-            <a href="#contact" className="hover:text-[#4225CE] dark:hover:text-[#C6BFFF] transition-colors">Contact</a>
+          <nav className="hidden lg:flex items-center gap-5 text-sm font-semibold text-[#474552] dark:text-[#C8C4D3]">
+            <button type="button" onClick={() => onOpenCategory('Spices')} className="hover:text-[#EA580C] transition-colors">
+              Products
+            </button>
+            <button type="button" onClick={onOpenCatalogue} className="hover:text-[#EA580C] transition-colors">
+              Brochure &amp; Catalogue
+            </button>
+            <button type="button" onClick={onOpenOrderForm} className="hover:text-[#EA580C] transition-colors">
+              Order Form
+            </button>
+            <button type="button" onClick={onOpenLeaderboard} className="hover:text-[#EA580C] transition-colors">
+              Leaderboard
+            </button>
+            <button type="button" onClick={onOpenHierarchy} className="hover:text-[#EA580C] transition-colors">
+              Sales Hierarchy
+            </button>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -161,117 +206,85 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             >
               {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
             </button>
-            {canDownloadApk ? (
-              <a
-                href={apkInfo.url}
-                download="YummyFoods-Sales.apk"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-sm font-semibold shadow-sm hover:bg-[#9A3412] transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Get APK</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenStaff}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EBE7EF] dark:bg-[#2A2930] text-[#474552] dark:text-[#C8C4D3] text-sm font-semibold border border-[#C8C4D3] dark:border-[#474552] hover:border-[#EA580C] transition-colors"
-              >
-                <Lock className="w-3.5 h-3.5 text-[#EA580C]" />
-                <span>APK Locked</span>
-              </button>
-            )}
             <button
               type="button"
-              onClick={onOpenStaff}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4225CE] text-white text-sm font-semibold shadow-sm hover:bg-[#17076E] transition-colors"
+              onClick={onOpenOrderForm}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#9A3412] transition-colors"
             >
-              <Users className="w-4 h-4" />
-              <span>Staff Login</span>
+              <ShoppingCart className="w-4 h-4" />
+              <span>Order Form</span>
             </button>
             <button
               type="button"
-              onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#17076E] text-white text-sm font-semibold shadow-sm hover:bg-[#4225CE] transition-colors"
+              onClick={onOpenStaff}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4225CE] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#17076E] transition-colors"
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Admin Panel</span>
+              <Users className="w-4 h-4" />
+              <span>Staff Login</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Hero Section (No Admin button here) */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#050032] via-[#17076E] to-[#4225CE] text-white">
         <div className="absolute inset-0 opacity-20 pointer-events-none bg-[radial-gradient(circle_at_top_right,#EA580C_0%,transparent_45%)]" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative">
-          <div className="lg:col-span-7 flex flex-col gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative">
+          <div className="lg:col-span-7 flex flex-col gap-5">
             <span className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-[#FFDBCE]">
               <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
-              Satara, Maharashtra • 4 Core Culinary Lines • 92 Active SKUs
+              Satara, Maharashtra • 4 Signature Culinary Lines • {products.length} Official SKUs
             </span>
             <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl leading-[1.08] tracking-tight text-balance">
-              Authentic Indian Spices &amp; Enterprise Sales Intelligence
+              Authentic Indian Spices, Premix, Pickles &amp; Noodles
             </h1>
             <p className="text-base sm:text-lg text-[#E3DFFF] max-w-2xl leading-relaxed">
-              Yummy Foods manufactures premium Spices, Instant Premix Foods, Traditional Pickles, and Noodles — powered by a unified ZSM → ASM → SO → SR field-sales mobile app and real-time Firebase backend panel.
+              We make cooking easier — backed by a real-time ZSM → ASM → SO → SR field-sales portal, live GPS route tracking, GST Order Form, and Android mobile APK.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              {canDownloadApk ? (
-                <a
-                  href={apkInfo.url}
-                  download="YummyFoods-Sales.apk"
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#EA580C] text-white font-semibold shadow-lg shadow-[#EA580C]/30 hover:bg-[#c2410c] transition-all"
-                >
-                  <Download className="w-5 h-5" />
-                  <span>Download Mobile App (.APK)</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 font-mono">v{apkInfo.version}</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onOpenStaff}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#EA580C]/90 text-white font-semibold shadow-lg shadow-[#EA580C]/20 hover:bg-[#c2410c] transition-all"
-                >
-                  <Lock className="w-5 h-5" />
-                  <span>Login to Unlock .APK Download</span>
-                </button>
-              )}
-              <a
-                href="./app/yummy_foods_sales_dashboard/code.html"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/12 border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>Launch Web App</span>
-              </a>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onOpenStaff}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white text-[#17076E] font-semibold hover:bg-[#E4DFFF] transition-all"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#EA580C] text-white font-semibold shadow-lg shadow-[#EA580C]/30 hover:bg-[#c2410c] transition-all"
               >
                 <Users className="w-4 h-4" />
                 <span>Sales Staff Mobile Login</span>
               </button>
               <button
                 type="button"
-                onClick={onOpenAdmin}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-[#050032] border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
+                onClick={onOpenCatalogue}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white text-[#17076E] font-semibold hover:bg-[#E4DFFF] transition-all"
               >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Admin Panel Login</span>
+                <BookOpen className="w-4 h-4 text-[#EA580C]" />
+                <span>Brochure &amp; Visual Catalogue</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenOrderForm}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/12 border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>Create Tiered Order</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLeaderboard}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/12 border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>Leaderboard (Staff)</span>
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/15 max-w-lg">
               <div>
-                <p className="font-display font-bold text-2xl sm:text-3xl tabular-nums">92+</p>
-                <p className="text-xs text-[#C4C0FF]">Active SKUs</p>
+                <p className="font-display font-bold text-2xl sm:text-3xl tabular-nums">{products.length}</p>
+                <p className="text-xs text-[#C4C0FF]">Active Catalog SKUs</p>
               </div>
               <div>
-                <p className="font-display font-bold text-2xl sm:text-3xl tabular-nums">1,860</p>
-                <p className="text-xs text-[#C4C0FF]">Retail &amp; Dist. Outlets</p>
+                <p className="font-display font-bold text-2xl sm:text-3xl tabular-nums">1,860+</p>
+                <p className="text-xs text-[#C4C0FF]">Outlets Served</p>
               </div>
               <div>
                 <p className="font-display font-bold text-2xl sm:text-3xl tabular-nums">4-Tier</p>
@@ -280,27 +293,33 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </div>
           </div>
 
-          {/* Showcase Collage */}
+          {/* Clickable Hero Collage: each box opens dedicated Category Page */}
           <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
             {CATEGORIES.map((cat) => (
-              <div
+              <button
                 key={cat.key}
-                className="group rounded-2xl overflow-hidden bg-white/10 border border-white/15 backdrop-blur-sm shadow-xl"
+                type="button"
+                onClick={() => onOpenCategory(cat.key)}
+                className="group text-left rounded-2xl overflow-hidden bg-white/10 border border-white/20 backdrop-blur-sm shadow-xl hover:border-amber-400 transition-all"
               >
-                <div className="h-32 sm:h-36 overflow-hidden">
-                  <img src={cat.img} alt={cat.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                <div className="h-32 sm:h-36 overflow-hidden bg-white/95 p-2 flex items-center justify-center">
+                  <img
+                    src={cat.img}
+                    alt={cat.title}
+                    className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                  />
                 </div>
                 <div className="p-3">
                   <p className="font-display font-semibold text-sm text-white truncate">{cat.title}</p>
-                  <p className="text-xs text-[#E3DFFF]">{cat.skus}</p>
+                  <p className="text-xs text-[#E3DFFF]">{cat.skus} → View All</p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Product Lines & Interactive Official Tiered Price Explorer */}
+      {/* Four Signature Culinary Lines + Live Price Explorer */}
       <section id="products" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 flex flex-col gap-10">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
@@ -309,48 +328,51 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </span>
             <h2 className="font-display font-bold text-3xl sm:text-4xl mt-1">Four Signature Culinary Lines</h2>
             <p className="text-sm sm:text-base text-[#474552] dark:text-[#C8C4D3] mt-1 max-w-2xl">
-              Live synced with our Firebase product master. Switch tiers below to inspect C&amp;F, Super Stockiest, Distributor, and Retailer billing rates.
+              Tap any of the 4 Culinary Line cards below to open its full dedicated SKU page with weights (gm), box size, MRP per piece, and live C&amp;F / SS / Distributor / Retailer rate dropdown.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {(['CNF', 'SS', 'DIST', 'RET'] as PriceTier[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setSelectedTier(t)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-                  selectedTier === t
-                    ? 'bg-[#17076E] text-white border-[#17076E]'
-                    : 'bg-white dark:bg-[#1C1B21] border-[#C8C4D3] dark:border-[#383642] hover:border-[#543EDF]'
-                }`}
-              >
-                {t === 'CNF' ? 'C&F' : t === 'SS' ? 'Super Stockiest' : t === 'DIST' ? 'Distributor' : 'Retailer'}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadAdminSyncedPriceListPdf(products, 'ALL')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-bold hover:bg-[#c2410c]"
+            >
+              <FileDown className="w-3.5 h-3.5" /> Master PDF Price List
+            </button>
+            <a
+              href={brochureHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-400 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-50"
+            >
+              <BookOpen className="w-3.5 h-3.5" /> Official Brochure PDF
+            </a>
           </div>
         </div>
 
-        {/* 4 Category Cards */}
+        {/* 4 Active Category Cards — Clicking opens dedicated new page */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {CATEGORIES.map((c) => (
             <button
               key={c.key}
               type="button"
-              onClick={() => setSelectedCat(selectedCat === c.key ? 'All' : c.key)}
-              className={`text-left rounded-2xl overflow-hidden border transition-all bg-white dark:bg-[#1C1B21] shadow-sm hover:shadow-md ${
-                selectedCat === c.key
-                  ? 'border-[#EA580C] ring-2 ring-[#EA580C]/25'
-                  : 'border-[#C8C4D3] dark:border-[#35343A]'
-              }`}
+              onClick={() => onOpenCategory(c.key)}
+              className="text-left rounded-2xl overflow-hidden border border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] shadow-sm hover:shadow-xl hover:border-[#EA580C] transition-all group"
             >
-              <img src={c.img} alt={c.title} className="w-full h-40 object-cover" />
+              <div className="h-44 bg-amber-50/60 dark:bg-slate-800 p-3 flex items-center justify-center">
+                <img
+                  src={c.img}
+                  alt={c.title}
+                  className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300"
+                />
+              </div>
               <div className="p-4 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFEDE7] text-[#7F2B00] dark:bg-[#7F2B00]/40 dark:text-[#FFB599]">
                     {c.badge}
                   </span>
-                  <span className="text-xs font-mono text-[#543EDF] dark:text-[#C6BFFF]">{c.share}</span>
+                  <span className="text-xs font-bold text-[#EA580C]">Open Range →</span>
                 </div>
                 <h3 className="font-display font-bold text-lg">{c.title}</h3>
                 <p className="text-xs text-[#474552] dark:text-[#C8C4D3] line-clamp-2">{c.subtitle}</p>
@@ -359,7 +381,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           ))}
         </div>
 
-        {/* SKU Table */}
+        {/* Quick Live Tiered Price Matrix Preview */}
         <div className="rounded-2xl border border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] shadow-sm overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-[#C8C4D3]/70 dark:border-[#35343A] flex flex-wrap items-center justify-between gap-3 bg-[#F6F2FB] dark:bg-[#201F25]">
             <div className="flex flex-wrap items-center gap-2">
@@ -378,65 +400,88 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 </button>
               ))}
             </div>
-            <span className="text-xs font-mono font-medium text-[#543EDF] dark:text-[#C6BFFF]">
-              Showing {filteredProducts.length} SKUs • Active Tier: {tierLabel}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-500">Rate Tier:</span>
+              <select
+                value={selectedTier}
+                onChange={(e) => setSelectedTier(e.target.value as PriceTier)}
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#2A2930] border border-[#C8C4D3] dark:border-[#474552] text-xs font-extrabold outline-none"
+              >
+                <option value="CNF">C&amp;F Rate</option>
+                <option value="SS">Super Stockiest (SS) Rate</option>
+                <option value="DIST">Distributor Rate</option>
+                <option value="RET">Retailer Rate</option>
+              </select>
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[440px] overflow-y-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 bg-white dark:bg-[#1C1B21] z-10">
                 <tr className="border-b border-[#C8C4D3]/70 dark:border-[#35343A] text-xs uppercase tracking-wider text-[#474552] dark:text-[#C8C4D3]">
-                  <th className="py-3 px-4">SKU Code</th>
-                  <th className="py-3 px-4">Product Name &amp; Pack</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4 text-right">MRP</th>
-                  <th className="py-3 px-4 text-right">{tierLabel}</th>
-                  <th className="py-3 px-4 text-right">GST</th>
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-4">Weight / Box</th>
+                  <th className="py-3 px-4 text-right">MRP / Pc</th>
+                  <th className="py-3 px-4 text-right">MRP / Box</th>
+                  <th className="py-3 px-4 text-right">{tierLabel} (Box)</th>
+                  <th className="py-3 px-4 text-right">Per Piece</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C8C4D3]/40 dark:divide-[#35343A] text-sm">
-                {filteredProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#F6F2FB]/70 dark:hover:bg-[#25242C] transition-colors">
-                    <td className="py-3 px-4 font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF] whitespace-nowrap">{p.skuCode}</td>
-                    <td className="py-3 px-4 font-semibold">{p.name}</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#E4DFFF] text-[#160066] dark:bg-[#4022CD]/50 dark:text-[#E4DFFF]">
-                        {p.cat}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums">₹{p.mrp.toLocaleString('en-IN')}</td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-[#15803D] dark:text-[#86EFAC] tabular-nums">
-                      ₹{getTierPrice(p).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs">{p.gst}%</td>
-                  </tr>
-                ))}
+                {filteredProducts.map((p) => {
+                  const boxRate = getTierRate(p, selectedTier);
+                  const pcRate = boxRate / Math.max(1, p.pcsPerBox || 1);
+                  return (
+                    <tr key={p.id} className="hover:bg-[#F6F2FB]/70 dark:hover:bg-[#25242C] transition-colors">
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <img src={p.image} alt={p.name} className="w-10 h-10 rounded-lg object-contain bg-amber-50 p-0.5 shrink-0" />
+                          <div>
+                            <p className="font-semibold text-xs sm:text-sm">{p.name}</p>
+                            <p className="text-[10px] font-mono text-[#543EDF] dark:text-[#C6BFFF]">{p.skuCode} • {p.cat}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 text-xs">
+                        <p className="font-semibold">{p.weight}</p>
+                        <p className="text-[10px] text-slate-400">{p.boxSize}</p>
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono text-xs">₹{p.mrpPerPiece}</td>
+                      <td className="py-2.5 px-4 text-right font-mono text-xs">₹{p.mrp.toLocaleString('en-IN')}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold text-[#15803D] dark:text-[#86EFAC]">
+                        ₹{boxRate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono text-xs text-slate-600 dark:text-slate-300">
+                        ₹{pcRate.toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       </section>
 
-      {/* Mobile App (.APK) Download + Interactive 9-Screen Preview */}
+      {/* Mobile App (.APK) Section (Login-gated, kept out of Header) + Working 9 Preserved Screens */}
       <section id="mobile-app" className="bg-[#F0ECF5] dark:bg-[#18171F] border-y border-[#C8C4D3]/70 dark:border-[#35343A] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-6 flex flex-col gap-5">
             <span className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-[#FFEDE7] text-[#7F2B00] dark:bg-[#7F2B00]/40 dark:text-[#FFB599] text-xs font-bold">
-              <Smartphone className="w-4 h-4" /> Official Android APK Release
+              <Smartphone className="w-4 h-4" /> Official Android Mobile App (.APK)
             </span>
             <h2 className="font-display font-bold text-3xl sm:text-4xl">
-              YUMMY FOODS Field Sales Mobile App (.APK)
+              YUMMY FOODS Field Sales App (9 Modules)
             </h2>
             <p className="text-sm sm:text-base text-[#474552] dark:text-[#C8C4D3] leading-relaxed">
-              Built directly from all 9 Yummy Foods mobile modules with an upgraded Light &amp; Dark theme, quick mobile bottom navigation, offline caching, and real-time Firebase Auth + Firestore synchronization.
+              Includes all 9 preserved interactive Stitch screens plus Light &amp; Dark theme switcher, live Firebase sync, and mobile-optimized navigation.
             </p>
 
-            {/* Download Card */}
+            {/* Login-Gated APK Download Box (Only Staff Login shown here, NO Admin link) */}
             <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <img src="./images/logo.png" alt="App Icon" className="w-12 h-12 rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-white object-cover" />
+                  <img src="./images/logo.png" alt="App Icon" className="w-12 h-12 rounded-full border border-amber-400 bg-white object-cover" />
                   <div>
                     <p className="font-display font-bold text-base">YummyFoods-Sales.apk</p>
                     <p className="text-xs font-mono text-[#474552] dark:text-[#C8C4D3]">
@@ -469,42 +514,35 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <div className="flex items-start gap-2.5 text-xs text-[#7F2B00] dark:text-[#FFB599]">
                       <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-bold">Login Required to Download Mobile App (.APK)</p>
-                        <p className="mt-0.5">Sign in as Sales Staff (Mobile + Password) or Master Admin to activate the APK download button.</p>
+                        <p className="font-bold">Staff Login Required to Download .APK</p>
+                        <p className="mt-0.5">Sign in using your registered Sales Staff mobile number and password to activate APK download.</p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={onOpenStaff} className="px-4 py-2 rounded-lg bg-[#4225CE] text-white text-xs font-semibold">
-                        Staff Mobile Login
-                      </button>
-                      <button type="button" onClick={onOpenAdmin} className="px-4 py-2 rounded-lg bg-[#17076E] text-white text-xs font-semibold">
-                        Admin Login
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenStaff}
+                      className="self-start px-4 py-2 rounded-lg bg-[#4225CE] text-white text-xs font-semibold"
+                    >
+                      Sign In to Unlock .APK
+                    </button>
                   </div>
                 )}
                 <a
                   href={activeScreen.path}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#C8C4D3] dark:border-[#474552] font-semibold text-sm hover:border-[#543EDF] transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  <span>Open Full Screen</span>
+                  <span>Open Selected Screen Fullscreen</span>
                 </a>
               </div>
-
-              <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#C8C4D3]/50 dark:border-[#35343A] text-xs text-[#474552] dark:text-[#C8C4D3]">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] shrink-0" /> 1. Tap Download .APK</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] shrink-0" /> 2. Allow Install Unknown Apps</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] shrink-0" /> 3. Sign in &amp; Sync Live</li>
-              </ul>
             </div>
 
-            {/* 9 Screen Selector */}
+            {/* 9 Preserved Screens Interactive Launcher */}
             <div className="flex flex-col gap-2">
               <p className="text-xs font-bold uppercase tracking-wider text-[#474552] dark:text-[#C8C4D3]">
-                All 9 Preserved Screens (Click to Preview)
+                All 9 Preserved Screens (Click to Preview Live)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {APP_SCREENS.map((scr, idx) => (
@@ -531,14 +569,14 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </div>
           </div>
 
-          {/* Interactive Mobile Device Frame */}
           <div className="lg:col-span-6 flex justify-center">
             <div className="w-full max-w-[395px] rounded-[2.5rem] border-[10px] border-[#17076E] dark:border-[#2A2930] bg-[#17076E] shadow-2xl overflow-hidden">
               <div className="h-7 bg-[#050032] flex items-center justify-between px-6 text-[11px] text-white/80 font-mono">
-                <span>YUMMY FOODS APK</span>
-                <span>{activeScreen.id}</span>
+                <span>YUMMY FOODS APP</span>
+                <span>{activeScreen.title.slice(0, 18)}</span>
               </div>
               <iframe
+                key={activeScreen.path}
                 title={activeScreen.title}
                 src={activeScreen.path}
                 className="w-full h-[680px] bg-white border-0"
@@ -548,62 +586,74 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </section>
 
-      {/* Enterprise Field Sales Network */}
+      {/* Bottom Enterprise Cards — Active buttons opening Hierarchy (Login+CAPTCHA gated), Order Form, and Leaderboard */}
       <section id="network" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 flex flex-col gap-8">
         <div className="text-center max-w-2xl mx-auto">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#4225CE] dark:text-[#C6BFFF]">
-            <Layers className="w-4 h-4" /> Complete Hierarchy &amp; Backend Sync
+            <Layers className="w-4 h-4" /> Complete Sales Network &amp; Tools
           </span>
           <h2 className="font-display font-bold text-3xl sm:text-4xl mt-1">Connected From Factory To Retail Shelf</h2>
-          <p className="text-sm sm:text-base text-[#474552] dark:text-[#C8C4D3] mt-2">
-            Every order, Daily Sales Report, TA/DA claim, leave approval, and floor stock update syncs seamlessly via Firebase Authentication and Cloud Firestore.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 shadow-sm flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={onOpenHierarchy}
+            className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] hover:border-[#EA580C] p-6 shadow-sm hover:shadow-md flex flex-col gap-3 transition-all"
+          >
             <div className="w-11 h-11 rounded-xl bg-[#E4DFFF] dark:bg-[#4022CD]/40 text-[#160066] dark:text-[#E4DFFF] flex items-center justify-center">
               <Users className="w-5 h-5" />
             </div>
             <h3 className="font-display font-bold text-xl">4-Tier Sales Hierarchy</h3>
             <p className="text-sm text-[#474552] dark:text-[#C8C4D3]">
-              ZSM → ASM → SO → SR reporting chains with beat attendance, GPS+photo DSR proof, leave workflow, and incentive tracking.
+              View C&amp;F, SS, Distributor &amp; ZSM → ASM → SO → SR hierarchy tree. Protected by Login + CAPTCHA verification.
             </p>
-          </div>
-          <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 shadow-sm flex flex-col gap-3">
+            <span className="mt-auto text-xs font-extrabold text-[#4225CE] dark:text-[#C6BFFF]">
+              Unlock Hierarchy (CAPTCHA) →
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenOrderForm}
+            className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] hover:border-[#EA580C] p-6 shadow-sm hover:shadow-md flex flex-col gap-3 transition-all"
+          >
             <div className="w-11 h-11 rounded-xl bg-[#FFEDE7] dark:bg-[#7F2B00]/40 text-[#7F2B00] dark:text-[#FFB599] flex items-center justify-center">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <h3 className="font-display font-bold text-xl">Automated Tiered Billing</h3>
+            <h3 className="font-display font-bold text-xl">Automated Tiered Order Form</h3>
             <p className="text-sm text-[#474552] dark:text-[#C8C4D3]">
-              Instant GST invoicing and rate computation across Carrying &amp; Forwarding (C&amp;F), Super Stockiest (SS), Distributor, and Retailer tiers.
+              Separate order booking page with C&amp;F, SS, Distributor &amp; Retailer dropdown, GST totals in words, and printable PDF.
             </p>
-          </div>
-          <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 shadow-sm flex flex-col gap-3">
+            <span className="mt-auto text-xs font-extrabold text-[#EA580C]">
+              Open Dedicated Order Form →
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            className="text-left rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] hover:border-[#EA580C] p-6 shadow-sm hover:shadow-md flex flex-col gap-3 transition-all"
+          >
             <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] dark:bg-[#15803D]/30 text-[#14532D] dark:text-[#86EFAC] flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
+              <Trophy className="w-5 h-5" />
             </div>
-            <h3 className="font-display font-bold text-xl">Firebase Backend Panel</h3>
+            <h3 className="font-display font-bold text-xl">Sales Force Leaderboard</h3>
             <p className="text-sm text-[#474552] dark:text-[#C8C4D3]">
-              Role-based Firebase Authentication, Firestore security rules, real-time inventory CRUD, and instant order dispatch control.
+              Staff-only leaderboard with real-time team Excel exports &amp; live Admin-synced price lists (no admin tab).
             </p>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="mt-auto inline-flex items-center gap-1.5 text-sm font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline"
-            >
-              <span>Open Backend Panel</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
+            <span className="mt-auto text-xs font-extrabold text-[#15803D] dark:text-[#86EFAC]">
+              Open Staff Leaderboard →
+            </span>
+          </button>
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Footer — Company Website clickable in new tab + ONLY location for Admin Backend Panel link */}
       <footer id="contact" className="bg-[#050032] text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-start gap-3">
-            <img src="./images/logo.png" alt="YUMMY FOODS" className="w-11 h-11 rounded-xl bg-white object-cover" />
+            <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-full bg-white object-cover border border-amber-400" />
             <div>
               <p className="font-display font-bold text-lg">YUMMY FOODS</p>
               <p className="text-xs text-[#E3DFFF]">Manufacturer of Spices, Premix Foods, Pickles &amp; Noodles</p>
@@ -613,12 +663,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex flex-col sm:items-end gap-1.5 text-xs font-mono text-[#E3DFFF]">
-            <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5 text-[#EA580C]" /> http://yummybazar.in</span>
-            <span className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-[#EA580C]" /> contact@yummybazar.in</span>
+
+          <div className="flex flex-col sm:items-end gap-2 text-xs font-mono text-[#E3DFFF]">
+            <a
+              href={COMPANY_WEBSITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-amber-300 underline underline-offset-4"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>http://yummybazar.in</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <span className="flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-[#EA580C]" /> contact@yummybazar.in
+            </span>
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-amber-600 border border-white/20 text-[11px] font-sans font-bold text-white transition"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-300" /> Admin Panel
+            </button>
           </div>
         </div>
       </footer>
+
       {/* Floating Home / Back Button */}
       <button
         type="button"
@@ -628,7 +698,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       >
         <ArrowLeft className="w-4 h-4" />
         <Home className="w-4 h-4" />
-        <span>Home</span>
+        <span>Home / Back</span>
       </button>
     </div>
   );

@@ -45,7 +45,10 @@ service cloud.firestore {
     //   - imageUrl: string (optional, valid http/https URL <= 500 chars)
     //   - description: string (optional, <= 1000 chars)
     //   - unit: string (optional, 1..32 chars)
-    //   - weight: string (optional, 1..32 chars)
+    //   - weight: string (optional, <= 40 chars)
+    //   - boxSize: string (optional, <= 60 chars)
+    //   - pcsPerBox: number (optional, > 0 && <= 10000)
+    //   - mrpPerPiece: number (optional, > 0 && <= 100000)
     //   - packSize: string (optional, 1..40 chars)
     //   - hsn: string (optional, 1..20 chars)
     //   - active: bool (optional)
@@ -85,7 +88,9 @@ service cloud.firestore {
     //   - employeeCode: string (optional, 1..32 chars, immutable for self-update)
     //   - name: string (required, 1..100 chars)
     //   - role: string (required, 'admin' | 'zsm' | 'asm' | 'so' | 'sr' | 'ZSM' | 'ASM' | 'SO' | 'SR', immutable for self-update)
+    //   - status: string (optional, 'Active' | 'Non-Active' | 'Removed' | 'Terminated', immutable for self-update)
     //   - active: bool (optional, immutable for self-update)
+    //   - managerCode: string (optional, <= 40 chars, immutable for self-update)
     //   - zone: string (optional, <= 80 chars, immutable for self-update)
     //   - hq: string (optional, <= 80 chars, immutable for self-update)
     //   - mobile: string (optional, 7..20 chars)
@@ -95,7 +100,9 @@ service cloud.firestore {
     //   - homeAddress: string (optional, <= 300 chars)
     //   - managerUid: string (optional, <= 128 chars, immutable for self-update)
     //   - monthlyTarget: number (optional, >= 0 && <= 1000000000, immutable for self-update)
+    //   - pendingTarget: number (optional, >= 0 && <= 1000000000, immutable for self-update)
     //   - totalSales: number (optional, >= 0 && <= 1000000000, immutable for self-update)
+    //   - newAppointments: number (optional, >= 0 && <= 1000000, immutable for self-update)
     //   - attendanceDays: number (optional, >= 0 && <= 366, immutable for self-update)
     //   - totalDays: number (optional, >= 0 && <= 366, immutable for self-update)
     //   - leaveDays: number (optional, >= 0 && <= 366, immutable for self-update)
@@ -126,8 +133,16 @@ service cloud.firestore {
     //   - city: string (optional, <= 80 chars)
     //   - state: string (optional, <= 80 chars)
     //   - pincode: string (optional, <= 12 chars)
-    //   - gstin: string (optional, <= 20 chars)
-    //   - contactPerson: string (optional, 1..100 chars)
+    //   - gstin: string (optional, <= 30 chars)
+    //   - gstCertUrl: string (optional, <= 2000 chars)
+    //   - proprietorPhoto: string (optional, <= 2000 chars)
+    //   - firmPhoto: string (optional, <= 2000 chars)
+    //   - gpsCoords: string (optional, <= 80 chars)
+    //   - lastInvoiceDate: string (optional, <= 40 chars, immutable for self-update)
+    //   - appointedByCode: string (optional, <= 40 chars, immutable for self-update)
+    //   - parentPartnerCode: string (optional, <= 40 chars, immutable for self-update)
+    //   - invoicesCount: number (optional, >= 0 && <= 1000000, immutable for self-update)
+    //   - contactPerson: string (optional, <= 100 chars)
     //   - totalSales: number (optional, >= 0 && <= 1000000000, immutable for self-update)
     //   - outstandingDue: number (required, >= 0 && <= 1000000000, immutable for self-update)
     //   - creditLimit: number (optional, >= 0 && <= 1000000000, immutable for self-update)
@@ -204,15 +219,23 @@ service cloud.firestore {
     //   - role: string (optional, staff role)
     //   - route: string (optional, 1..200 chars)
     //   - claimDate: timestamp or string (optional, string <= 40 chars)
-    //   - fromLocation: string (optional, 1..120 chars)
-    //   - toLocation: string (optional, 1..120 chars)
+    //   - dayName: string (optional, <= 30 chars)
+    //   - fromLocation: string (optional, <= 120 chars)
+    //   - toLocation: string (optional, <= 120 chars)
     //   - travelMode: string (optional, 1..40 chars)
+    //   - transportMode: string (optional, <= 40 chars)
     //   - distanceKm: number (optional, >= 0 && <= 10000)
+    //   - ratePerKm: number (optional, >= 0 && <= 10000)
     //   - taAmount: number (optional, >= 0 && <= 100000)
     //   - daAmount: number (optional, >= 0 && <= 100000)
     //   - otherAmount: number (optional, >= 0 && <= 100000)
     //   - totalAmount: number (optional, >= 0 && <= 500000)
     //   - receiptUrl: string (optional, valid http/https URL <= 500 chars)
+    //   - signedCopyUrl: string (optional, <= 50000 chars)
+    //   - reason: string (optional, <= 1000 chars)
+    //   - language: string (optional, <= 30 chars)
+    //   - partyDetails: map (optional, <= 10 keys)
+    //   - createdByMobile: string (optional, <= 20 chars)
     //   - remarks: string (optional, <= 1000 chars)
     //   - status: string (required, 'Pending' | 'Approved' | 'Rejected')
     //   - createdByUid: string (required, must equal auth.uid on create, immutable)
@@ -232,6 +255,13 @@ service cloud.firestore {
     //   - repName: string (optional, 1..100 chars)
     //   - role: string (optional, staff role)
     //   - beat: string (optional, 1..120 chars)
+    //   - shopName: string (optional, <= 150 chars)
+    //   - ownerName: string (optional, <= 120 chars)
+    //   - contactNumber: string (optional, <= 30 chars)
+    //   - billNumber: string (optional, <= 60 chars)
+    //   - outstandingAmount: number (optional, >= 0 && <= 100000000)
+    //   - soldProducts: list (optional, <= 100 items)
+    //   - createdByMobile: string (optional, <= 20 chars)
     //   - reportDate: timestamp or string (optional, string <= 40 chars)
     //   - zone: string (optional, <= 80 chars)
     //   - beatsVisited: list (optional, <= 50 items)
@@ -371,6 +401,27 @@ service cloud.firestore {
     //   - createdAt: timestamp or ISO string (optional, immutable)
     //   - updatedAt: timestamp or ISO string (optional)
     //
+    // Collection: admin_questions
+    // Document ID: {questionId}
+    // Fields:
+    //   - id: string (optional, 1..80 chars)
+    //   - staffMobile: string (optional, 7..20 chars; at least one of staffMobile/targetUid required)
+    //   - targetUid: string (optional, 1..128 chars; at least one of staffMobile/targetUid required)
+    //   - staffName: string (optional, 1..100 chars)
+    //   - staffRole: string (optional, staff/partner role)
+    //   - subject: string (required, 1..200 chars)
+    //   - question: string (required, 1..2000 chars)
+    //   - raisedBy: string (optional, 1..100 chars)
+    //   - raisedByUid: string (optional, 1..128 chars, immutable)
+    //   - createdByUid: string (optional, 1..128 chars, immutable)
+    //   - status: string (required, 'Open' | 'Answered' | 'Resolved')
+    //   - staffReply: string (optional, <= 2000 chars)
+    //   - resolvedBy: string (optional, 1..100 chars)
+    //   - resolvedByUid: string (optional, 1..128 chars)
+    //   - resolvedAt: timestamp or string (optional, string <= 40 chars)
+    //   - createdAt: timestamp or string (optional, immutable)
+    //   - updatedAt: timestamp or string (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -415,6 +466,17 @@ service cloud.firestore {
 
     function isManager() {
       return isActiveUser() && userDoc().role in ['zsm', 'asm'];
+    }
+
+    function isQuestionManager() {
+      return isActiveUser() && userDoc().role in ['zsm', 'asm', 'so', 'ZSM', 'ASM', 'SO'];
+    }
+
+    function isSubordinateQuestionTarget(actorRole, targetRole) {
+      return actorRole == 'admin' ||
+        (actorRole in ['zsm', 'ZSM'] && targetRole in ['asm', 'ASM', 'so', 'SO', 'sr', 'SR', 'partner', 'Partner']) ||
+        (actorRole in ['asm', 'ASM'] && targetRole in ['so', 'SO', 'sr', 'SR', 'partner', 'Partner']) ||
+        (actorRole in ['so', 'SO'] && targetRole in ['sr', 'SR', 'partner', 'Partner']);
     }
 
     function isFieldStaff() {
@@ -506,6 +568,12 @@ service cloud.firestore {
         (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
     }
 
+    function isValidOptionalPositiveNumberRange(data, field, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is number && data[field] > 0 && data[field] <= maxVal);
+    }
+
     function isValidOptionalIntRange(data, field, minVal, maxVal) {
       return !(field in data) ||
         data[field] == null ||
@@ -590,8 +658,9 @@ service cloud.firestore {
         hasOnlyAllowedFields(data, [
           'id', 'skuCode', 'cat', 'name', 'mrp', 'ptr', 'pts', 'gst',
           'cnfRate', 'ssRate', 'distRate', 'retRate', 'stockCases',
-          'image', 'imageUrl', 'description', 'unit', 'weight', 'packSize',
-          'hsn', 'active', 'createdAt', 'updatedAt'
+          'image', 'imageUrl', 'description', 'unit', 'weight', 'boxSize',
+          'pcsPerBox', 'mrpPerPiece', 'packSize', 'hsn', 'active',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
         isValidOptionalString(data, 'skuCode', 1, 40) &&
@@ -610,7 +679,10 @@ service cloud.firestore {
         isValidOptionalUrl(data, 'imageUrl') &&
         isValidOptionalString(data, 'description', 0, 1000) &&
         isValidOptionalString(data, 'unit', 1, 32) &&
-        isValidOptionalString(data, 'weight', 1, 32) &&
+        isValidOptionalString(data, 'weight', 0, 40) &&
+        isValidOptionalString(data, 'boxSize', 0, 60) &&
+        isValidOptionalPositiveNumberRange(data, 'pcsPerBox', 10000) &&
+        isValidOptionalPositiveNumberRange(data, 'mrpPerPiece', 100000) &&
         isValidOptionalString(data, 'packSize', 1, 40) &&
         isValidOptionalString(data, 'hsn', 1, 20) &&
         isValidOptionalBool(data, 'active') &&
@@ -651,10 +723,10 @@ service cloud.firestore {
     function isValidEmployee(data) {
       return hasRequiredFields(data, ['name', 'role']) &&
         hasOnlyAllowedFields(data, [
-          'id', 'uid', 'code', 'employeeCode', 'name', 'role', 'active',
-          'zone', 'hq', 'mobile', 'phone', 'email', 'address', 'homeAddress',
-          'managerUid', 'monthlyTarget', 'totalSales', 'attendanceDays',
-          'totalDays', 'leaveDays', 'ordersCount', 'visitsCount', 'claimsAmount',
+          'id', 'uid', 'code', 'employeeCode', 'name', 'role', 'status', 'active',
+          'managerCode', 'zone', 'hq', 'mobile', 'phone', 'email', 'address', 'homeAddress',
+          'managerUid', 'monthlyTarget', 'pendingTarget', 'totalSales', 'newAppointments',
+          'attendanceDays', 'totalDays', 'leaveDays', 'ordersCount', 'visitsCount', 'claimsAmount',
           'emergencyContact', 'bloodGroup', 'healthStatus', 'healthNotes',
           'avatar', 'photoUrl', 'createdAt', 'updatedAt'
         ]) &&
@@ -664,7 +736,9 @@ service cloud.firestore {
         isValidOptionalString(data, 'employeeCode', 1, 32) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
         isValidStaffRole(data.role) &&
+        (!('status' in data) || data.status == null || data.status in ['Active', 'Non-Active', 'Removed', 'Terminated']) &&
         isValidOptionalBool(data, 'active') &&
+        isValidOptionalString(data, 'managerCode', 0, 40) &&
         isValidOptionalString(data, 'zone', 1, 80) &&
         isValidOptionalString(data, 'hq', 1, 80) &&
         isValidOptionalString(data, 'mobile', 7, 20) &&
@@ -674,7 +748,9 @@ service cloud.firestore {
         isValidOptionalString(data, 'homeAddress', 0, 300) &&
         isValidOptionalString(data, 'managerUid', 1, 128) &&
         isValidOptionalNumberRange(data, 'monthlyTarget', 0, 1000000000) &&
+        isValidOptionalNumberRange(data, 'pendingTarget', 0, 1000000000) &&
         isValidOptionalNumberRange(data, 'totalSales', 0, 1000000000) &&
+        isValidOptionalNumberRange(data, 'newAppointments', 0, 1000000) &&
         isValidOptionalNumberRange(data, 'attendanceDays', 0, 366) &&
         isValidOptionalNumberRange(data, 'totalDays', 0, 366) &&
         isValidOptionalNumberRange(data, 'leaveDays', 0, 366) &&
@@ -696,6 +772,8 @@ service cloud.firestore {
         hasOnlyAllowedFields(data, [
           'id', 'code', 'partnerCode', 'name', 'tier', 'zone', 'phone',
           'email', 'address', 'city', 'state', 'pincode', 'gstin',
+          'gstCertUrl', 'proprietorPhoto', 'firmPhoto', 'gpsCoords',
+          'lastInvoiceDate', 'appointedByCode', 'parentPartnerCode', 'invoicesCount',
           'contactPerson', 'totalSales', 'outstandingDue', 'creditLimit',
           'stockCases', 'stockSummary', 'uid', 'assignedRepUid', 'active',
           'lastStockCheckInAt', 'createdAt', 'updatedAt'
@@ -712,8 +790,16 @@ service cloud.firestore {
         isValidOptionalString(data, 'city', 1, 80) &&
         isValidOptionalString(data, 'state', 1, 80) &&
         isValidOptionalString(data, 'pincode', 4, 12) &&
-        isValidOptionalString(data, 'gstin', 1, 20) &&
-        isValidOptionalString(data, 'contactPerson', 1, 100) &&
+        isValidOptionalString(data, 'gstin', 0, 30) &&
+        isValidOptionalString(data, 'gstCertUrl', 0, 2000) &&
+        isValidOptionalString(data, 'proprietorPhoto', 0, 2000) &&
+        isValidOptionalString(data, 'firmPhoto', 0, 2000) &&
+        isValidOptionalString(data, 'gpsCoords', 0, 80) &&
+        isValidOptionalString(data, 'lastInvoiceDate', 0, 40) &&
+        isValidOptionalString(data, 'appointedByCode', 0, 40) &&
+        isValidOptionalString(data, 'parentPartnerCode', 0, 40) &&
+        isValidOptionalNumberRange(data, 'invoicesCount', 0, 1000000) &&
+        isValidOptionalString(data, 'contactPerson', 0, 100) &&
         isValidOptionalNumberRange(data, 'totalSales', 0, 1000000000) &&
         data.outstandingDue is number && data.outstandingDue >= 0 && data.outstandingDue <= 1000000000 &&
         isValidOptionalNumberRange(data, 'creditLimit', 0, 1000000000) &&
@@ -815,10 +901,12 @@ service cloud.firestore {
       return hasRequiredFields(data, ['createdByUid', 'status']) &&
         hasOnlyAllowedFields(data, [
           'id', 'claimNo', 'employeeCode', 'employeeName', 'role', 'route',
-          'claimDate', 'fromLocation', 'toLocation', 'travelMode',
-          'distanceKm', 'taAmount', 'daAmount', 'otherAmount', 'totalAmount',
-          'receiptUrl', 'remarks', 'status', 'createdByUid', 'reviewedByUid',
-          'reviewRemarks', 'reviewedAt', 'createdAt', 'updatedAt'
+          'claimDate', 'dayName', 'fromLocation', 'toLocation', 'travelMode',
+          'transportMode', 'distanceKm', 'ratePerKm', 'taAmount', 'daAmount',
+          'otherAmount', 'totalAmount', 'receiptUrl', 'signedCopyUrl', 'reason',
+          'language', 'partyDetails', 'createdByMobile', 'remarks', 'status',
+          'createdByUid', 'reviewedByUid', 'reviewRemarks', 'reviewedAt',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
         isValidOptionalString(data, 'claimNo', 1, 40) &&
@@ -826,16 +914,24 @@ service cloud.firestore {
         isValidOptionalString(data, 'employeeName', 1, 100) &&
         isValidOptionalStaffRole(data, 'role') &&
         isValidOptionalString(data, 'route', 1, 200) &&
-        isValidOptionalDateOrTimestamp(data, 'claimDate') &&
-        isValidOptionalString(data, 'fromLocation', 1, 120) &&
-        isValidOptionalString(data, 'toLocation', 1, 120) &&
+        isValidOptionalDateTimeOrEmpty(data, 'claimDate') &&
+        isValidOptionalString(data, 'dayName', 0, 30) &&
+        isValidOptionalString(data, 'fromLocation', 0, 120) &&
+        isValidOptionalString(data, 'toLocation', 0, 120) &&
         isValidOptionalString(data, 'travelMode', 1, 40) &&
+        isValidOptionalString(data, 'transportMode', 0, 40) &&
         isValidOptionalNumberRange(data, 'distanceKm', 0, 10000) &&
+        isValidOptionalNumberRange(data, 'ratePerKm', 0, 10000) &&
         isValidOptionalNumberRange(data, 'taAmount', 0, 100000) &&
         isValidOptionalNumberRange(data, 'daAmount', 0, 100000) &&
         isValidOptionalNumberRange(data, 'otherAmount', 0, 100000) &&
         isValidOptionalNumberRange(data, 'totalAmount', 0, 500000) &&
         isValidOptionalUrl(data, 'receiptUrl') &&
+        isValidOptionalString(data, 'signedCopyUrl', 0, 50000) &&
+        isValidOptionalString(data, 'reason', 0, 1000) &&
+        isValidOptionalString(data, 'language', 0, 30) &&
+        isValidOptionalMap(data, 'partyDetails', 10) &&
+        isValidOptionalString(data, 'createdByMobile', 0, 20) &&
         isValidOptionalString(data, 'remarks', 0, 1000) &&
         data.status in ['Pending', 'Approved', 'Rejected'] &&
         data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
@@ -850,10 +946,12 @@ service cloud.firestore {
       return hasRequiredFields(data, ['createdByUid']) &&
         hasOnlyAllowedFields(data, [
           'id', 'dsrNo', 'employeeCode', 'employeeName', 'repName', 'role',
-          'beat', 'reportDate', 'zone', 'beatsVisited', 'outletsVisited',
-          'billsRaised', 'distributorName', 'totalValue', 'gpsVerified',
-          'reportedTo', 'verifiedAt', 'callsMade', 'productiveCalls',
-          'ordersCount', 'totalOrderValue', 'summary', 'remarks', 'location',
+          'beat', 'shopName', 'ownerName', 'contactNumber', 'billNumber',
+          'outstandingAmount', 'soldProducts', 'createdByMobile', 'reportDate',
+          'zone', 'beatsVisited', 'outletsVisited', 'billsRaised',
+          'distributorName', 'totalValue', 'gpsVerified', 'reportedTo',
+          'verifiedAt', 'callsMade', 'productiveCalls', 'ordersCount',
+          'totalOrderValue', 'summary', 'remarks', 'location',
           'createdByUid', 'createdAt', 'updatedAt'
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
@@ -863,6 +961,13 @@ service cloud.firestore {
         isValidOptionalString(data, 'repName', 1, 100) &&
         isValidOptionalStaffRole(data, 'role') &&
         isValidOptionalString(data, 'beat', 1, 120) &&
+        isValidOptionalString(data, 'shopName', 0, 150) &&
+        isValidOptionalString(data, 'ownerName', 0, 120) &&
+        isValidOptionalString(data, 'contactNumber', 0, 30) &&
+        isValidOptionalString(data, 'billNumber', 0, 60) &&
+        isValidOptionalNumberRange(data, 'outstandingAmount', 0, 100000000) &&
+        isValidOptionalList(data, 'soldProducts', 100) &&
+        isValidOptionalString(data, 'createdByMobile', 0, 20) &&
         isValidOptionalDateOrTimestamp(data, 'reportDate') &&
         isValidOptionalString(data, 'zone', 1, 80) &&
         isValidOptionalList(data, 'beatsVisited', 50) &&
@@ -1041,6 +1146,36 @@ service cloud.firestore {
         isValidOptionalDateOrTimestamp(data, 'updatedAt');
     }
 
+    function isValidAdminQuestion(data) {
+      return hasRequiredFields(data, ['subject', 'question', 'status']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'staffMobile', 'targetUid', 'staffName', 'staffRole',
+          'subject', 'question', 'raisedBy', 'raisedByUid', 'createdByUid',
+          'status', 'staffReply', 'resolvedBy', 'resolvedByUid', 'resolvedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (('staffMobile' in data && data.staffMobile is string && data.staffMobile.size() >= 7 && data.staffMobile.size() <= 20) ||
+         ('targetUid' in data && data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128)) &&
+        isValidOptionalString(data, 'id', 1, 80) &&
+        isValidOptionalString(data, 'staffMobile', 7, 20) &&
+        isValidOptionalString(data, 'targetUid', 1, 128) &&
+        isValidOptionalString(data, 'staffName', 1, 100) &&
+        (!('staffRole' in data) || data.staffRole == null ||
+          data.staffRole in ['admin', 'zsm', 'asm', 'so', 'sr', 'ZSM', 'ASM', 'SO', 'SR', 'partner', 'Partner']) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 2000 &&
+        isValidOptionalString(data, 'raisedBy', 1, 100) &&
+        isValidOptionalString(data, 'raisedByUid', 1, 128) &&
+        isValidOptionalString(data, 'createdByUid', 1, 128) &&
+        data.status in ['Open', 'Answered', 'Resolved'] &&
+        isValidOptionalString(data, 'staffReply', 0, 2000) &&
+        isValidOptionalString(data, 'resolvedBy', 1, 100) &&
+        isValidOptionalString(data, 'resolvedByUid', 1, 128) &&
+        isValidOptionalDateTimeOrEmpty(data, 'resolvedAt') &&
+        isValidOptionalDateOrTimestamp(data, 'createdAt') &&
+        isValidOptionalDateOrTimestamp(data, 'updatedAt');
+    }
+
     // ===============================================================
     // 1. users/{uid}
     // ===============================================================
@@ -1125,16 +1260,20 @@ service cloud.firestore {
             areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
             !(request.resource.data.role in ['admin']) &&
             resource.data.role != 'admin' &&
-            (userDoc().role == 'zsm' || !(request.resource.data.role in ['zsm', 'ZSM']))
+            (userDoc().role == 'zsm' || !(request.resource.data.role in ['zsm', 'ZSM'])) &&
+            (!('status' in request.resource.data) ||
+              !(request.resource.data.status in ['Removed', 'Terminated']) ||
+              ('status' in resource.data && request.resource.data.status == resource.data.status))
           ) ||
           (
             'uid' in resource.data &&
             resource.data.uid == request.auth.uid &&
             areImmutableFieldsUnchanged([
-              'uid', 'code', 'employeeCode', 'role', 'active',
-              'monthlyTarget', 'totalSales', 'attendanceDays', 'totalDays',
-              'leaveDays', 'ordersCount', 'visitsCount', 'claimsAmount',
-              'zone', 'hq', 'managerUid', 'createdAt'
+              'uid', 'code', 'employeeCode', 'role', 'status', 'active',
+              'managerCode', 'monthlyTarget', 'pendingTarget', 'totalSales',
+              'newAppointments', 'attendanceDays', 'totalDays', 'leaveDays',
+              'ordersCount', 'visitsCount', 'claimsAmount', 'zone', 'hq',
+              'managerUid', 'createdAt'
             ])
           )
         );
@@ -1164,7 +1303,8 @@ service cloud.firestore {
             areImmutableFieldsUnchanged([
               'uid', 'code', 'partnerCode', 'tier', 'totalSales',
               'outstandingDue', 'creditLimit', 'active', 'zone',
-              'assignedRepUid', 'createdAt'
+              'assignedRepUid', 'lastInvoiceDate', 'appointedByCode',
+              'parentPartnerCode', 'invoicesCount', 'createdAt'
             ])
           )
         );
@@ -1427,7 +1567,87 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // 14. Default Deny
+    // 14. admin_questions/{questionId}
+    // ===============================================================
+
+    match /admin_questions/{questionId} {
+      allow read: if isSignedIn() &&
+        isActiveUser() &&
+        (
+          isAdmin() ||
+          (
+            isQuestionManager() &&
+            (!('staffRole' in resource.data) ||
+              resource.data.staffRole == null ||
+              isSubordinateQuestionTarget(userDoc().role, resource.data.staffRole))
+          ) ||
+          ('targetUid' in resource.data && resource.data.targetUid == request.auth.uid) ||
+          ('createdByUid' in resource.data && resource.data.createdByUid == request.auth.uid) ||
+          ('staffMobile' in resource.data &&
+            resource.data.staffMobile != null &&
+            'phone' in userDoc() &&
+            userDoc().phone != null &&
+            resource.data.staffMobile == userDoc().phone)
+        );
+
+      allow create: if isSignedIn() &&
+        isActiveUser() &&
+        isValidAdminQuestion(request.resource.data) &&
+        (!('createdByUid' in request.resource.data) ||
+          request.resource.data.createdByUid == null ||
+          request.resource.data.createdByUid == request.auth.uid) &&
+        (!('raisedByUid' in request.resource.data) ||
+          request.resource.data.raisedByUid == null ||
+          request.resource.data.raisedByUid == request.auth.uid) &&
+        (
+          isAdmin() ||
+          (
+            isQuestionManager() &&
+            request.resource.data.status == 'Open' &&
+            (!('targetUid' in request.resource.data) ||
+              request.resource.data.targetUid != request.auth.uid) &&
+            (!('staffRole' in request.resource.data) ||
+              request.resource.data.staffRole == null ||
+              isSubordinateQuestionTarget(userDoc().role, request.resource.data.staffRole))
+          )
+        );
+
+      allow update: if isSignedIn() &&
+        isActiveUser() &&
+        isValidAdminQuestion(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdByUid', 'raisedByUid', 'createdAt']) &&
+        (
+          isAdmin() ||
+          (
+            isQuestionManager() &&
+            (!('targetUid' in resource.data) ||
+              resource.data.targetUid != request.auth.uid) &&
+            (!('staffRole' in resource.data) ||
+              resource.data.staffRole == null ||
+              isSubordinateQuestionTarget(userDoc().role, resource.data.staffRole)) &&
+            (!('staffRole' in request.resource.data) ||
+              request.resource.data.staffRole == null ||
+              isSubordinateQuestionTarget(userDoc().role, request.resource.data.staffRole))
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        isActiveUser() &&
+        (
+          isAdmin() ||
+          (
+            isQuestionManager() &&
+            (!('targetUid' in resource.data) ||
+              resource.data.targetUid != request.auth.uid) &&
+            (!('staffRole' in resource.data) ||
+              resource.data.staffRole == null ||
+              isSubordinateQuestionTarget(userDoc().role, resource.data.staffRole))
+          )
+        );
+    }
+
+    // ===============================================================
+    // 15. Default Deny
     // ===============================================================
 
     match /{document=**} {
