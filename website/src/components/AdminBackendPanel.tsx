@@ -22,6 +22,8 @@ import {
   AlertTriangle,
   Mail,
   UserCheck,
+  Navigation,
+  MapPin,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
@@ -37,7 +39,7 @@ import type {
   OrderStatus,
   ProductCategory,
 } from '../data/seedData';
-import type { AttendanceRecord, InboxMessage, StaffAccount } from '../lib/portalStore';
+import type { AttendanceRecord, RoutePlanRecord, FieldVisitRecord, InboxMessage, StaffAccount } from '../lib/portalStore';
 import {
   getSavedFirebaseConfig,
   parseFirebaseConfigInput,
@@ -54,6 +56,7 @@ import {
 export type BackendTab =
   | 'overview'
   | 'attendance'
+  | 'routes'
   | 'approvals'
   | 'inbox'
   | 'orders'
@@ -84,6 +87,8 @@ interface AdminBackendPanelProps {
   userRoles: UserRoleItem[];
   staffAccounts: StaffAccount[];
   attendance: AttendanceRecord[];
+  routePlans: RoutePlanRecord[];
+  fieldVisits: FieldVisitRecord[];
   inbox: InboxMessage[];
   onCreateOrder: (order: Omit<OrderItem, 'id' | 'createdAt'>) => Promise<void>;
   onUpdateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
@@ -118,6 +123,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   userRoles,
   staffAccounts,
   attendance,
+  routePlans,
+  fieldVisits,
   inbox,
   onCreateOrder,
   onUpdateOrderStatus,
@@ -508,7 +515,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
   const navItems: { id: BackendTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'overview', label: 'Executive Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'attendance', label: 'Team Attendance', icon: <UserCheck className="w-4 h-4" />, badge: attendance.length },
+    { id: 'attendance', label: 'Outdoor Selfie Attendance', icon: <UserCheck className="w-4 h-4" />, badge: attendance.length },
+    { id: 'routes', label: 'Route Plans & Field Audit', icon: <Navigation className="w-4 h-4" />, badge: routePlans.length + fieldVisits.length },
     { id: 'approvals', label: 'Final Approvals (Leave/TA-DA/DSR)', icon: <ClipboardCheck className="w-4 h-4" />, badge: pendingLeavesCount + pendingTadaCount },
     { id: 'inbox', label: 'Emails & Order Copies', icon: <Mail className="w-4 h-4" />, badge: unreadInboxCount || inbox.length },
     { id: 'orders', label: 'Sales Orders & Billing', icon: <ShoppingCart className="w-4 h-4" />, badge: orders.length },
@@ -721,34 +729,111 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
           {activeTab === 'attendance' && (
             <div className="flex flex-col gap-4">
-              <h2 className="font-display font-bold text-xl">Sales Team Daily Attendance Log</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xl">Sales Team Outdoor Selfie Attendance Log</h2>
+                <span className="text-xs font-mono text-[#15803D] dark:text-[#86EFAC]">Only Outdoor + Selfie Considered</span>
+              </div>
               <div className="rounded-2xl border border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-[#C8C4D3] dark:border-[#35343A] text-xs uppercase text-[#474552] dark:text-[#C8C4D3]">
-                      <th className="p-3">Staff Name</th>
+                      <th className="p-3">Selfie</th>
+                      <th className="p-3">Staff &amp; Designation</th>
                       <th className="p-3">Mobile</th>
-                      <th className="p-3">Role &amp; Zone</th>
+                      <th className="p-3">Mode &amp; GPS</th>
                       <th className="p-3">Date &amp; Time</th>
-                      <th className="p-3">Beat / Notes</th>
-                      <th className="p-3">Status</th>
+                      <th className="p-3">Notes</th>
+                      <th className="p-3">Considered Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#C8C4D3]/40 dark:divide-[#35343A]">
                     {attendance.map((a) => (
                       <tr key={a.id}>
-                        <td className="p-3 font-semibold">{a.employeeName}</td>
+                        <td className="p-3">
+                          {a.selfieUrl ? (
+                            <img src={a.selfieUrl} alt={a.employeeName} className="w-12 h-12 rounded-xl object-cover border border-[#C8C4D3]" />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] flex items-center justify-center text-[10px] font-mono text-[#787583]">GPS</div>
+                          )}
+                        </td>
+                        <td className="p-3 font-semibold">
+                          {a.employeeName}
+                          <p className="text-xs font-normal text-[#474552] dark:text-[#C8C4D3]">{a.role} • {a.zone}</p>
+                        </td>
                         <td className="p-3 font-mono text-xs">{a.mobile}</td>
-                        <td className="p-3 text-xs">{a.role} • {a.zone}</td>
-                        <td className="p-3 font-mono text-xs">{a.date} • {a.checkInTime}</td>
+                        <td className="p-3 text-xs">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${a.workMode === 'Outdoor' ? 'bg-[#E4DFFF] text-[#160066]' : 'bg-[#FFDAD6] text-[#93000A]'}`}>
+                            {a.workMode}
+                          </span>
+                          <p className="font-mono text-[11px] text-[#787583] mt-1">{a.gpsCoords || '-'}</p>
+                        </td>
+                        <td className="p-3 font-mono text-xs">{a.date}<br />{a.checkInTime}</td>
                         <td className="p-3 text-xs text-[#474552] dark:text-[#C8C4D3]">{a.notes || '-'}</td>
                         <td className="p-3">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{a.status}</span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${a.considered ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-[#FFDAD6] text-[#93000A]'}`}>
+                            {a.considered ? a.status : 'Not Considered'}
+                          </span>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'routes' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="flex flex-col gap-3">
+                <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                  <Navigation className="w-5 h-5 text-[#4225CE]" /> Activated Daily Route Plans ({routePlans.length})
+                </h2>
+                {routePlans.map((rp) => (
+                  <div key={rp.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{rp.employeeName} ({rp.role}) • {rp.mobile}</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{rp.status} • {rp.activatedAt}</span>
+                    </div>
+                    <h3 className="font-display font-bold text-base">{rp.routeName}</h3>
+                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{rp.date} • {rp.travelMode} • {rp.estimatedKm} km • GPS: {rp.gpsCoords || '-'}</p>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {rp.plannedTasks.map((t) => (
+                        <span key={t} className="px-2.5 py-1 rounded-lg bg-[#E4DFFF] text-[#160066] dark:bg-[#4022CD]/40 dark:text-[#E4DFFF] text-[11px] font-semibold">
+                          ✓ {t}
+                        </span>
+                      ))}
+                    </div>
+                    {rp.remarks && <p className="text-xs text-[#474552] dark:text-[#C8C4D3] pt-1 border-t border-[#C8C4D3]/40">{rp.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-[#EA580C]" /> Field Visits, Floor Stock &amp; Collections ({fieldVisits.length})
+                </h2>
+                {fieldVisits.map((fv) => (
+                  <div key={fv.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FFEDE7] text-[#7F2B00] text-xs font-bold">{fv.visitType} • {fv.partyTier}</span>
+                      <span className="font-mono text-[11px] text-[#787583]">GPS: {fv.gpsCoords || '-'}</span>
+                    </div>
+                    <h3 className="font-display font-bold text-base">{fv.partyName}</h3>
+                    <p className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">By {fv.employeeName} ({fv.role} • {fv.mobile})</p>
+                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{fv.outcome}</p>
+                    <div className="flex flex-wrap gap-3 text-xs font-mono pt-1">
+                      <span className="text-[#15803D] dark:text-[#86EFAC]">Order: ₹{fv.orderValue.toLocaleString('en-IN')}</span>
+                      <span className="text-[#EA580C]">Collected: ₹{fv.paymentCollected.toLocaleString('en-IN')}</span>
+                      {fv.utrRef && <span>UTR: {fv.utrRef}</span>}
+                    </div>
+                    {fv.floorStock && (
+                      <div className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-[11px] font-mono">
+                        Floor Stock: Spices {fv.floorStock.spices} | Premix {fv.floorStock.premix} | Pickles {fv.floorStock.pickles} | Noodles {fv.floorStock.noodles}
+                      </div>
+                    )}
+                    {fv.notes && <p className="text-xs text-[#787583]">{fv.notes}</p>}
+                  </div>
+                ))}
               </div>
             </div>
           )}

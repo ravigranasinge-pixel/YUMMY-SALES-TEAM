@@ -39,11 +39,15 @@ import {
 import {
   DEFAULT_STAFF_ACCOUNTS,
   DEFAULT_ATTENDANCE,
+  DEFAULT_ROUTE_PLANS,
+  DEFAULT_FIELD_VISITS,
   DEFAULT_INBOX_MESSAGES,
   loadPortalState,
   savePortalState,
   type StaffAccount,
   type AttendanceRecord,
+  type RoutePlanRecord,
+  type FieldVisitRecord,
   type InboxMessage,
 } from './lib/portalStore';
 import { PublicWebsite } from './components/PublicWebsite';
@@ -102,6 +106,12 @@ export function App() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(() =>
     loadPortalState('attendance', DEFAULT_ATTENDANCE),
   );
+  const [routePlans, setRoutePlans] = useState<RoutePlanRecord[]>(() =>
+    loadPortalState('routePlans', DEFAULT_ROUTE_PLANS),
+  );
+  const [fieldVisits, setFieldVisits] = useState<FieldVisitRecord[]>(() =>
+    loadPortalState('fieldVisits', DEFAULT_FIELD_VISITS),
+  );
   const [inbox, setInbox] = useState<InboxMessage[]>(() =>
     loadPortalState('inbox', DEFAULT_INBOX_MESSAGES),
   );
@@ -130,6 +140,8 @@ export function App() {
       setDsrs(loadPortalState('dsrs', INITIAL_DSR));
       setStaffAccounts(loadPortalState('staffAccounts', DEFAULT_STAFF_ACCOUNTS));
       setAttendance(loadPortalState('attendance', DEFAULT_ATTENDANCE));
+      setRoutePlans(loadPortalState('routePlans', DEFAULT_ROUTE_PLANS));
+      setFieldVisits(loadPortalState('fieldVisits', DEFAULT_FIELD_VISITS));
       setInbox(loadPortalState('inbox', DEFAULT_INBOX_MESSAGES));
     };
     window.addEventListener('storage', syncFromStorage);
@@ -193,6 +205,8 @@ export function App() {
       subscribeCollection<DsrReportItem>('dsr_reports', (rows) => { if (rows.length > 0) setDsrs(rows); }, handleErr),
       subscribeCollection<UserRoleItem>('users', (rows) => { if (rows.length > 0) setUserRoles(rows); }, handleErr),
       subscribeCollection<AttendanceRecord>('attendance', (rows) => { if (rows.length > 0) setAttendance(rows); }, handleErr),
+      subscribeCollection<RoutePlanRecord>('route_plans', (rows) => { if (rows.length > 0) setRoutePlans(rows); }, handleErr),
+      subscribeCollection<FieldVisitRecord>('field_visits', (rows) => { if (rows.length > 0) setFieldVisits(rows); }, handleErr),
       subscribeCollection<InboxMessage>('inbox_messages', (rows) => { if (rows.length > 0) setInbox(rows); }, handleErr),
     ];
 
@@ -214,7 +228,7 @@ export function App() {
       try {
         await loginWithFirebase(`${clean}@staff.yummybazar.in`, password);
       } catch {
-        // Fallback to local/shared auth if user registered locally first
+        // Fallback seamlessly
       }
     }
     setActiveStaff(match);
@@ -254,6 +268,40 @@ export function App() {
     const { db } = getFirebaseHandles();
     if (db && firebaseUser) {
       await setDoc(doc(db, 'attendance', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleActivateRoutePlan = async (plan: Omit<RoutePlanRecord, 'id'>) => {
+    const item: RoutePlanRecord = { ...plan, id: `RP-${Date.now().toString().slice(-5)}` };
+    const next = [item, ...routePlans];
+    setRoutePlans(next);
+    savePortalState({ routePlans: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'route_plans', item.id), {
+        ...item,
+        createdByUid: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleLogFieldVisit = async (visit: Omit<FieldVisitRecord, 'id' | 'createdAt'>) => {
+    const item: FieldVisitRecord = {
+      ...visit,
+      id: `FV-${Date.now().toString().slice(-5)}`,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [item, ...fieldVisits];
+    setFieldVisits(next);
+    savePortalState({ fieldVisits: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await setDoc(doc(db, 'field_visits', item.id), {
         ...item,
         createdByUid: firebaseUser.uid,
         createdAt: serverTimestamp(),
@@ -457,6 +505,13 @@ export function App() {
     url: './downloads/yummy-foods-sales.apk',
   };
 
+  const canDownloadApk = Boolean(activeStaff || adminSession || firebaseUser);
+  const viewerLabel = adminSession
+    ? 'Master Admin'
+    : activeStaff
+    ? `${activeStaff.name} (${activeStaff.role})`
+    : firebaseUser?.email || '';
+
   if (route === 'staff') {
     return (
       <SalesStaffPortal
@@ -464,6 +519,7 @@ export function App() {
         onToggleTheme={() => setDark((d) => !d)}
         onBackToWebsite={() => navigate('website')}
         onOpenAdmin={() => navigate('admin')}
+        apkUrl={apkInfo.url}
         staffAccounts={staffAccounts}
         activeStaff={activeStaff}
         onStaffLogin={handleStaffLogin}
@@ -477,7 +533,11 @@ export function App() {
         leaves={leaves}
         tadas={tadas}
         attendance={attendance}
+        routePlans={routePlans}
+        fieldVisits={fieldVisits}
         onMarkAttendance={handleMarkAttendance}
+        onActivateRoutePlan={handleActivateRoutePlan}
+        onLogFieldVisit={handleLogFieldVisit}
         onSubmitLeave={handleSubmitLeave}
         onSubmitTada={handleSubmitTada}
         onSubmitDsr={handleSubmitDsr}
@@ -517,6 +577,8 @@ export function App() {
         userRoles={userRoles}
         staffAccounts={staffAccounts}
         attendance={attendance}
+        routePlans={routePlans}
+        fieldVisits={fieldVisits}
         inbox={inbox}
         onCreateOrder={handleCreateOrder}
         onUpdateOrderStatus={handleUpdateOrderStatus}
@@ -535,6 +597,8 @@ export function App() {
     <PublicWebsite
       products={products}
       dark={dark}
+      canDownloadApk={canDownloadApk}
+      viewerLabel={viewerLabel}
       onToggleTheme={() => setDark((d) => !d)}
       onOpenStaff={() => navigate('staff')}
       onOpenAdmin={() => navigate('admin')}

@@ -301,7 +301,53 @@ service cloud.firestore {
     //   - date: timestamp or string (required, string 4..40 chars)
     //   - checkInTime: timestamp or string (optional, string <= 40 chars)
     //   - checkOutTime: timestamp or string (optional, string <= 40 chars)
-    //   - status: string (required, 'Present' | 'Checked Out' | 'Half Day' | 'Field Visit')
+    //   - workMode: string (optional, 'Outdoor' | 'Indoor')
+    //   - selfieUrl: string (optional, <= 200000 chars for URL or compressed thumbnail)
+    //   - gpsCoords: string (optional, <= 80 chars)
+    //   - considered: bool (optional)
+    //   - status: string (required, 'Present' | 'Checked Out' | 'Half Day' | 'Field Visit' | 'Outdoor Verified' | 'Not Considered')
+    //   - notes: string (optional, <= 1000 chars)
+    //   - createdAt: timestamp or ISO string (optional, immutable)
+    //   - updatedAt: timestamp or ISO string (optional)
+    //
+    // Collection: route_plans
+    // Document ID: {planId}
+    // Fields:
+    //   - id: string (optional, 1..80 chars)
+    //   - createdByUid: string (required, must equal auth.uid on create, immutable)
+    //   - employeeName: string (required, 1..100 chars)
+    //   - mobile: string (optional, <= 24 chars)
+    //   - role: string (optional, staff role)
+    //   - date: timestamp or string (required, string 4..40 chars)
+    //   - routeName: string (required, 1..200 chars)
+    //   - travelMode: string (optional, <= 40 chars)
+    //   - estimatedKm: number (optional, >= 0 && <= 10000)
+    //   - plannedTasks: list (optional, <= 30 items)
+    //   - remarks: string (optional, <= 1000 chars)
+    //   - status: string (required, 'Active' | 'Completed' | 'Draft')
+    //   - activatedAt: timestamp or string (optional, string <= 40 chars)
+    //   - gpsCoords: string (optional, <= 80 chars)
+    //   - createdAt: timestamp or ISO string (optional, immutable)
+    //   - updatedAt: timestamp or ISO string (optional)
+    //
+    // Collection: field_visits
+    // Document ID: {visitId}
+    // Fields:
+    //   - id: string (optional, 1..80 chars)
+    //   - createdByUid: string (required, must equal auth.uid on create, immutable)
+    //   - employeeName: string (required, 1..100 chars)
+    //   - mobile: string (optional, <= 24 chars)
+    //   - role: string (optional, staff role)
+    //   - partyName: string (required, 1..120 chars)
+    //   - partyTier: string (optional, <= 40 chars)
+    //   - visitType: string (required, 1..80 chars)
+    //   - outcome: string (optional, <= 300 chars)
+    //   - orderValue: number (optional, >= 0 && <= 100000000)
+    //   - paymentCollected: number (optional, >= 0 && <= 100000000)
+    //   - utrRef: string (optional, <= 80 chars)
+    //   - floorStock: map (optional, <= 20 keys)
+    //   - gpsCoords: string (optional, <= 80 chars)
+    //   - photoUrl: string (optional, <= 200000 chars)
     //   - notes: string (optional, <= 1000 chars)
     //   - createdAt: timestamp or ISO string (optional, immutable)
     //   - updatedAt: timestamp or ISO string (optional)
@@ -894,8 +940,9 @@ service cloud.firestore {
       return hasRequiredFields(data, ['createdByUid', 'employeeName', 'date', 'status']) &&
         hasOnlyAllowedFields(data, [
           'id', 'createdByUid', 'employeeCode', 'employeeName', 'mobile',
-          'role', 'zone', 'date', 'checkInTime', 'checkOutTime', 'status',
-          'notes', 'createdAt', 'updatedAt'
+          'role', 'zone', 'date', 'checkInTime', 'checkOutTime', 'workMode',
+          'selfieUrl', 'gpsCoords', 'considered', 'status', 'notes',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
         data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
@@ -907,7 +954,64 @@ service cloud.firestore {
         (data.date is timestamp || (data.date is string && data.date.size() >= 4 && data.date.size() <= 40)) &&
         isValidOptionalDateTimeOrEmpty(data, 'checkInTime') &&
         isValidOptionalDateTimeOrEmpty(data, 'checkOutTime') &&
-        data.status in ['Present', 'Checked Out', 'Half Day', 'Field Visit'] &&
+        (!('workMode' in data) || data.workMode == null || data.workMode in ['Outdoor', 'Indoor']) &&
+        isValidOptionalString(data, 'selfieUrl', 0, 200000) &&
+        isValidOptionalString(data, 'gpsCoords', 0, 80) &&
+        isValidOptionalBool(data, 'considered') &&
+        data.status in ['Present', 'Checked Out', 'Half Day', 'Field Visit', 'Outdoor Verified', 'Not Considered'] &&
+        isValidOptionalString(data, 'notes', 0, 1000) &&
+        isValidOptionalDateOrTimestamp(data, 'createdAt') &&
+        isValidOptionalDateOrTimestamp(data, 'updatedAt');
+    }
+
+    function isValidRoutePlan(data) {
+      return hasRequiredFields(data, ['createdByUid', 'employeeName', 'date', 'routeName', 'status']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'createdByUid', 'employeeName', 'mobile', 'role', 'date',
+          'routeName', 'travelMode', 'estimatedKm', 'plannedTasks', 'remarks',
+          'status', 'activatedAt', 'gpsCoords', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 80) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 100 &&
+        isValidOptionalString(data, 'mobile', 0, 24) &&
+        isValidOptionalStaffRole(data, 'role') &&
+        (data.date is timestamp || (data.date is string && data.date.size() >= 4 && data.date.size() <= 40)) &&
+        data.routeName is string && data.routeName.size() >= 1 && data.routeName.size() <= 200 &&
+        isValidOptionalString(data, 'travelMode', 0, 40) &&
+        isValidOptionalNumberRange(data, 'estimatedKm', 0, 10000) &&
+        isValidOptionalList(data, 'plannedTasks', 30) &&
+        isValidOptionalString(data, 'remarks', 0, 1000) &&
+        data.status in ['Active', 'Completed', 'Draft'] &&
+        isValidOptionalDateTimeOrEmpty(data, 'activatedAt') &&
+        isValidOptionalString(data, 'gpsCoords', 0, 80) &&
+        isValidOptionalDateOrTimestamp(data, 'createdAt') &&
+        isValidOptionalDateOrTimestamp(data, 'updatedAt');
+    }
+
+    function isValidFieldVisit(data) {
+      return hasRequiredFields(data, ['createdByUid', 'employeeName', 'partyName', 'visitType']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'createdByUid', 'employeeName', 'mobile', 'role', 'partyName',
+          'partyTier', 'visitType', 'outcome', 'orderValue', 'paymentCollected',
+          'utrRef', 'floorStock', 'gpsCoords', 'photoUrl', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 80) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 100 &&
+        isValidOptionalString(data, 'mobile', 0, 24) &&
+        isValidOptionalStaffRole(data, 'role') &&
+        data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 120 &&
+        isValidOptionalString(data, 'partyTier', 0, 40) &&
+        data.visitType is string && data.visitType.size() >= 1 && data.visitType.size() <= 80 &&
+        isValidOptionalString(data, 'outcome', 0, 300) &&
+        isValidOptionalNumberRange(data, 'orderValue', 0, 100000000) &&
+        isValidOptionalNumberRange(data, 'paymentCollected', 0, 100000000) &&
+        isValidOptionalString(data, 'utrRef', 0, 80) &&
+        isValidOptionalMap(data, 'floorStock', 20) &&
+        isValidOptionalString(data, 'gpsCoords', 0, 80) &&
+        isValidOptionalString(data, 'photoUrl', 0, 200000) &&
         isValidOptionalString(data, 'notes', 0, 1000) &&
         isValidOptionalDateOrTimestamp(data, 'createdAt') &&
         isValidOptionalDateOrTimestamp(data, 'updatedAt');
@@ -1279,7 +1383,51 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // 12. Default Deny
+    // 12. route_plans/{planId}
+    // ===============================================================
+
+    match /route_plans/{planId} {
+      allow read: if isSignedIn() &&
+        isActiveUser() &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isActiveUser() &&
+        isValidRoutePlan(request.resource.data) &&
+        request.resource.data.createdByUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+        isActiveUser() &&
+        isValidRoutePlan(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdByUid', 'createdAt']) &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 13. field_visits/{visitId}
+    // ===============================================================
+
+    match /field_visits/{visitId} {
+      allow read: if isSignedIn() &&
+        isActiveUser() &&
+        (isAdmin() || isManager() || resource.data.createdByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isActiveUser() &&
+        isValidFieldVisit(request.resource.data) &&
+        request.resource.data.createdByUid == request.auth.uid;
+
+      allow update: if isAdmin() &&
+        isValidFieldVisit(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdByUid', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 14. Default Deny
     // ===============================================================
 
     match /{document=**} {

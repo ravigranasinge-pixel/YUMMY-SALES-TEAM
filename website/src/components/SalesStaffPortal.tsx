@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   Phone,
@@ -15,6 +15,12 @@ import {
   Sun,
   Moon,
   FileSpreadsheet,
+  Camera,
+  Navigation,
+  Store,
+  AlertTriangle,
+  Download,
+  CheckSquare,
 } from 'lucide-react';
 import type {
   ProductItem,
@@ -25,13 +31,21 @@ import type {
   PriceTier,
   StaffRole,
 } from '../data/seedData';
-import type { StaffAccount, AttendanceRecord, InboxMessage } from '../lib/portalStore';
+import {
+  DAILY_PLAN_CHECKLIST_OPTIONS,
+  type StaffAccount,
+  type AttendanceRecord,
+  type RoutePlanRecord,
+  type FieldVisitRecord,
+  type InboxMessage,
+} from '../lib/portalStore';
 
 interface SalesStaffPortalProps {
   dark: boolean;
   onToggleTheme: () => void;
   onBackToWebsite: () => void;
   onOpenAdmin: () => void;
+  apkUrl: string;
   staffAccounts: StaffAccount[];
   activeStaff: StaffAccount | null;
   onStaffLogin: (mobile: string, password: string) => Promise<void>;
@@ -42,7 +56,11 @@ interface SalesStaffPortalProps {
   leaves: LeaveRequestItem[];
   tadas: TadaClaimItem[];
   attendance: AttendanceRecord[];
+  routePlans: RoutePlanRecord[];
+  fieldVisits: FieldVisitRecord[];
   onMarkAttendance: (rec: Omit<AttendanceRecord, 'id'>) => Promise<void>;
+  onActivateRoutePlan: (plan: Omit<RoutePlanRecord, 'id'>) => Promise<void>;
+  onLogFieldVisit: (visit: Omit<FieldVisitRecord, 'id' | 'createdAt'>) => Promise<void>;
   onSubmitLeave: (req: Omit<LeaveRequestItem, 'id' | 'code' | 'status'>) => Promise<void>;
   onSubmitTada: (claim: Omit<TadaClaimItem, 'id' | 'claimNo' | 'status'>) => Promise<void>;
   onSubmitDsr: (dsr: Omit<DsrReportItem, 'id' | 'dsrNo'>) => Promise<void>;
@@ -53,13 +71,14 @@ interface SalesStaffPortalProps {
   onSendEmailToAdmin: (msg: Omit<InboxMessage, 'id' | 'read' | 'createdAt'>) => Promise<void>;
 }
 
-type StaffTab = 'attendance' | 'orders' | 'leave' | 'claims' | 'dsr' | 'email';
+type StaffTab = 'attendance' | 'route-plan' | 'field-trap' | 'orders' | 'leave' | 'claims' | 'dsr' | 'email';
 
 export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
   dark,
   onToggleTheme,
   onBackToWebsite,
   onOpenAdmin,
+  apkUrl,
   activeStaff,
   onStaffLogin,
   onStaffRegister,
@@ -69,7 +88,11 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
   leaves,
   tadas,
   attendance,
+  routePlans,
+  fieldVisits,
   onMarkAttendance,
+  onActivateRoutePlan,
+  onLogFieldVisit,
   onSubmitLeave,
   onSubmitTada,
   onSubmitDsr,
@@ -89,9 +112,39 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
   const [tab, setTab] = useState<StaffTab>('attendance');
   const [toast, setToast] = useState('');
 
-  // Attendance form
-  const [attStatus, setAttStatus] = useState<'Present' | 'Field Visit' | 'Checked Out'>('Present');
-  const [attNotes, setAttNotes] = useState('Beat visit started');
+  // Outdoor Selfie Attendance state
+  const [workMode, setWorkMode] = useState<'Outdoor' | 'Indoor'>('Outdoor');
+  const [attNotes, setAttNotes] = useState('Field market beat started');
+  const [selfieDataUrl, setSelfieDataUrl] = useState<string>('');
+  const [gpsCoords, setGpsCoords] = useState<string>('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // Daily Route Plan & Checklist state
+  const [routeName, setRouteName] = useState('Satara HQ → Wai → Panchgani');
+  const [travelMode, setTravelMode] = useState('Two-Wheeler');
+  const [estimatedKm, setEstimatedKm] = useState(68);
+  const [plannedTasks, setPlannedTasks] = useState<string[]>([
+    'Getting Orders from Partners / Retailers',
+    'Getting Floor Stock / Closing Stock Count',
+    'Meeting at C&F / SS / Distributor',
+  ]);
+  const [routeRemarks, setRouteRemarks] = useState('');
+
+  // Field Visit / Floor Stock / Payment Trap state
+  const [fvParty, setFvParty] = useState('Mahalaxmi Distributors (Wai)');
+  const [fvTier, setFvTier] = useState<FieldVisitRecord['partyTier']>('DIST');
+  const [fvType, setFvType] = useState<FieldVisitRecord['visitType']>('Outlet Check-In');
+  const [fvOutcome, setFvOutcome] = useState('Order Taken + Form Collected');
+  const [fvOrderVal, setFvOrderVal] = useState(24500);
+  const [fvPayCollected, setFvPayCollected] = useState(15000);
+  const [fvUtr, setFvUtr] = useState('UPI-482910');
+  const [fvSpices, setFvSpices] = useState(120);
+  const [fvPremix, setFvPremix] = useState(65);
+  const [fvPickles, setFvPickles] = useState(28);
+  const [fvNoodles, setFvNoodles] = useState(44);
+  const [fvNotes, setFvNotes] = useState('');
 
   // Order form
   const [ordTier, setOrdTier] = useState<PriceTier>('DIST');
@@ -124,7 +177,94 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
 
   const notify = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+    setTimeout(() => setToast(''), 3400);
+  };
+
+  const fetchGps = (): Promise<string> =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve('GPS unavailable');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
+          setGpsCoords(coords);
+          resolve(coords);
+        },
+        () => resolve(gpsCoords || 'GPS location permission denied'),
+        { timeout: 6000 },
+      );
+    });
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  const startSelfieCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      streamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 60);
+      fetchGps();
+    } catch {
+      notify('Camera access unavailable — use "Upload / Take Selfie Photo" below.');
+    }
+  };
+
+  const captureLiveSelfie = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      setSelfieDataUrl(dataUrl);
+      notify('Live selfie captured!');
+    }
+    stopCamera();
+  };
+
+  const handleSelfieFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = Math.round((img.height / img.width) * 320) || 240;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setSelfieDataUrl(canvas.toDataURL('image/jpeg', 0.72));
+          notify('Selfie photo attached!');
+          fetchGps();
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const toggleTask = (task: string) => {
+    setPlannedTasks((prev) =>
+      prev.includes(task) ? prev.filter((t) => t !== task) : [...prev, task],
+    );
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -195,7 +335,7 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
               <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-xl border border-[#C8C4D3] bg-white object-cover" />
               <div>
                 <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Sales Staff Portal</h1>
-                <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Login or register with your Mobile Number &amp; Password</p>
+                <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Designation Login • Outdoor Selfie • Route Plan • APK Access</p>
               </div>
             </div>
 
@@ -261,10 +401,10 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
                   disabled={busy}
                   className="w-full py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm hover:bg-[#17076E] transition-colors"
                 >
-                  {busy ? 'Signing in...' : 'Sign In as Sales Staff'}
+                  {busy ? 'Signing in...' : 'Sign In & Unlock App'}
                 </button>
                 <p className="text-[11px] text-center text-[#474552] dark:text-[#C8C4D3]">
-                  Demo Staff: <code className="font-mono font-bold">9822011223</code> / <code className="font-mono font-bold">123456</code> — or tap <strong>New Staff Sign Up</strong> to create your own mobile &amp; password.
+                  Demo Staff: <code className="font-mono font-bold">9822011223</code> / <code className="font-mono font-bold">123456</code> — or tap <strong>New Staff Sign Up</strong> to register with your mobile number &amp; password.
                 </p>
               </form>
             ) : (
@@ -355,9 +495,13 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
   const myClaims = tadas.filter((t) => t.employeeName === activeStaff.name);
   const myOrders = orders.filter((o) => o.repName === activeStaff.name);
   const myAtt = attendance.filter((a) => a.mobile === activeStaff.mobile);
+  const myRoutes = routePlans.filter((r) => r.mobile === activeStaff.mobile);
+  const myVisits = fieldVisits.filter((v) => v.mobile === activeStaff.mobile);
 
   const staffNav: { id: StaffTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'attendance', label: 'Daily Attendance', icon: <CheckCircle2 className="w-4 h-4" /> },
+    { id: 'attendance', label: 'Outdoor Selfie Attendance', icon: <Camera className="w-4 h-4" /> },
+    { id: 'route-plan', label: 'Daily Route & Checklist', icon: <Navigation className="w-4 h-4" /> },
+    { id: 'field-trap', label: 'Outlet Visits / Floor Stock / Payment', icon: <Store className="w-4 h-4" /> },
     { id: 'orders', label: 'Create Order (+Copy)', icon: <ShoppingCart className="w-4 h-4" /> },
     { id: 'leave', label: 'Leave Request', icon: <CalendarClock className="w-4 h-4" /> },
     { id: 'claims', label: 'TA/DA Claim', icon: <ReceiptIndianRupee className="w-4 h-4" /> },
@@ -371,15 +515,23 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
         <div className="flex items-center gap-3">
           <img src="./images/logo.png" alt="YUMMY FOODS" className="w-10 h-10 rounded-xl bg-white border border-[#C8C4D3] object-cover" />
           <div>
-            <p className="font-display font-bold text-base text-[#17076E] dark:text-[#C4C0FF]">
-              {activeStaff.name} ({activeStaff.role})
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="font-display font-bold text-base text-[#17076E] dark:text-[#C4C0FF]">{activeStaff.name}</p>
+              <span className="px-2 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] font-bold">{activeStaff.role}</span>
+            </div>
             <p className="text-xs font-mono text-[#474552] dark:text-[#C8C4D3]">
               {activeStaff.mobile} • {activeStaff.zone}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={apkUrl}
+            download="YummyFoods-Sales.apk"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold"
+          >
+            <Download className="w-3.5 h-3.5" /> Download APK
+          </a>
           <button type="button" onClick={onBackToWebsite} className="px-3 py-1.5 rounded-lg border border-[#C8C4D3] dark:border-[#474552] text-xs font-semibold">
             Website
           </button>
@@ -389,21 +541,20 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           <button type="button" onClick={onToggleTheme} className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center">
             {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
           </button>
-          <button type="button" onClick={onStaffLogout} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">
+          <button type="button" onClick={() => { stopCamera(); onStaffLogout(); }} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">
             <LogOut className="w-3.5 h-3.5" /> Logout
           </button>
         </div>
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
-        {/* Tabs */}
         <div className="flex flex-wrap gap-2">
           {staffNav.map((n) => (
             <button
               key={n.id}
               type="button"
-              onClick={() => setTab(n.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+              onClick={() => { if (n.id !== 'attendance') stopCamera(); setTab(n.id); }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                 tab === n.id
                   ? 'bg-[#17076E] text-white border-[#17076E]'
                   : 'bg-white dark:bg-[#1C1B21] border-[#C8C4D3] dark:border-[#35343A] hover:border-[#543EDF]'
@@ -415,12 +566,21 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           ))}
         </div>
 
-        {/* 1. Attendance */}
+        {/* 1. Outdoor Selfie Attendance */}
         {tab === 'attendance' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (workMode !== 'Outdoor') {
+                  notify('Only Outdoor Field visits are considered valid attendance!');
+                  return;
+                }
+                if (!selfieDataUrl) {
+                  notify('Capture or upload a live Selfie first to mark Outdoor Attendance.');
+                  return;
+                }
+                const gps = gpsCoords || (await fetchGps());
                 const now = new Date();
                 await onMarkAttendance({
                   employeeName: activeStaff.name,
@@ -429,54 +589,325 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
                   zone: activeStaff.zone,
                   date: now.toISOString().slice(0, 10),
                   checkInTime: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-                  status: attStatus,
+                  workMode: 'Outdoor',
+                  considered: true,
+                  selfieUrl: selfieDataUrl,
+                  gpsCoords: gps,
+                  status: 'Outdoor Verified',
                   notes: attNotes,
                 });
-                notify('Attendance marked & synced to Admin Panel!');
+                notify('Outdoor Selfie Attendance verified & sent to Admin Backend!');
               }}
               className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-4"
             >
-              <h2 className="font-display font-bold text-xl flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-[#EA580C]" /> Mark Today&apos;s Attendance
-              </h2>
-              <select
-                value={attStatus}
-                onChange={(e) => setAttStatus(e.target.value as 'Present' | 'Field Visit' | 'Checked Out')}
-                className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-3 text-sm"
-              >
-                <option value="Present">Present — Check In</option>
-                <option value="Field Visit">Field Visit — Market Beat</option>
-                <option value="Checked Out">Checked Out — Day End</option>
-              </select>
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xl flex items-center gap-2">
+                  <Camera className="w-5 h-5 text-[#EA580C]" /> Outdoor Selfie Attendance ({activeStaff.role})
+                </h2>
+                <span className="text-[11px] font-mono text-[#543EDF] dark:text-[#C6BFFF]">{gpsCoords || 'GPS auto-tagged'}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWorkMode('Outdoor')}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-semibold border ${
+                    workMode === 'Outdoor' ? 'bg-[#15803D] text-white border-[#15803D]' : 'bg-[#F6F2FB] dark:bg-[#25242C] border-[#C8C4D3] dark:border-[#474552]'
+                  }`}
+                >
+                  Outdoor (Field Visit — Considered)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkMode('Indoor')}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-semibold border ${
+                    workMode === 'Indoor' ? 'bg-[#BA1A1A] text-white border-[#BA1A1A]' : 'bg-[#F6F2FB] dark:bg-[#25242C] border-[#C8C4D3] dark:border-[#474552]'
+                  }`}
+                >
+                  Indoor / Home (Not Considered)
+                </button>
+              </div>
+
+              {workMode === 'Indoor' && (
+                <div className="rounded-xl bg-[#FFDAD6] text-[#93000A] p-3 text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Indoor attendance is NOT considered. Switch to Outdoor Field Visit and capture a selfie to check in.</span>
+                </div>
+              )}
+
+              {/* Selfie Capture Box */}
+              <div className="rounded-xl border border-dashed border-[#543EDF] bg-[#F6F2FB] dark:bg-[#25242C] p-4 flex flex-col items-center gap-3">
+                {cameraActive && (
+                  <div className="w-full flex flex-col items-center gap-2">
+                    <video ref={videoRef} playsInline muted className="w-full max-w-[280px] rounded-xl border border-[#C8C4D3]" />
+                    <button type="button" onClick={captureLiveSelfie} className="px-4 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold">
+                      Snap Selfie Photo
+                    </button>
+                  </div>
+                )}
+
+                {selfieDataUrl && !cameraActive && (
+                  <div className="flex flex-col items-center gap-2">
+                    <img src={selfieDataUrl} alt="Captured selfie" className="w-40 h-32 rounded-xl object-cover border-2 border-[#15803D]" />
+                    <span className="text-xs font-semibold text-[#15803D] dark:text-[#86EFAC]">Selfie Ready ✓</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {!cameraActive && (
+                    <button type="button" onClick={startSelfieCamera} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#17076E] text-white text-xs font-semibold">
+                      <Camera className="w-3.5 h-3.5" /> Open Selfie Camera
+                    </button>
+                  )}
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#474552] text-xs font-semibold cursor-pointer">
+                    <span>Upload / Take Selfie</span>
+                    <input type="file" accept="image/*" capture="user" onChange={handleSelfieFile} className="hidden" />
+                  </label>
+                </div>
+              </div>
+
               <input
                 type="text"
                 value={attNotes}
                 onChange={(e) => setAttNotes(e.target.value)}
-                placeholder="Beat / Location notes"
+                placeholder="Outdoor location / beat remarks"
                 className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-3 text-sm"
               />
-              <button type="submit" className="py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">
-                Submit Attendance to Admin
+              <button
+                type="submit"
+                disabled={workMode !== 'Outdoor' || !selfieDataUrl}
+                className="py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm disabled:opacity-50"
+              >
+                Mark Outdoor Selfie Attendance
               </button>
             </form>
 
             <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3">
-              <h3 className="font-display font-bold text-lg">Your Recent Attendance Log</h3>
-              {myAtt.length === 0 && <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">No attendance logged yet today.</p>}
+              <h3 className="font-display font-bold text-lg">Your Attendance Log</h3>
+              {myAtt.length === 0 && <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">No outdoor selfie attendance logged yet today.</p>}
               {myAtt.map((a) => (
-                <div key={a.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-sm">{a.date} • {a.checkInTime}</p>
-                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{a.notes}</p>
+                <div key={a.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {a.selfieUrl && <img src={a.selfieUrl} alt={a.employeeName} className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[#C8C4D3]" />}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm">{a.date} • {a.checkInTime}</p>
+                      <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{a.workMode} • {a.gpsCoords || a.zone}</p>
+                    </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{a.status}</span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${a.considered ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-[#FFDAD6] text-[#93000A]'}`}>
+                    {a.status}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* 2. Create Order + Auto Copy to Admin */}
+        {/* 2. Daily Route Plan & Tick-Mark Activity Checklist */}
+        {tab === 'route-plan' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (plannedTasks.length === 0) {
+                  notify('Tick at least one planned activity for today.');
+                  return;
+                }
+                const gps = gpsCoords || (await fetchGps());
+                const now = new Date();
+                await onActivateRoutePlan({
+                  employeeName: activeStaff.name,
+                  mobile: activeStaff.mobile,
+                  role: activeStaff.role,
+                  date: now.toISOString().slice(0, 10),
+                  routeName: routeName.trim(),
+                  travelMode,
+                  estimatedKm: Number(estimatedKm),
+                  plannedTasks,
+                  remarks: routeRemarks.trim(),
+                  status: 'Active',
+                  activatedAt: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+                  gpsCoords: gps,
+                });
+                notify('Today\'s Route Plan & Checklist Activated in Admin Backend!');
+              }}
+              className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-4"
+            >
+              <h2 className="font-display font-bold text-xl flex items-center gap-2">
+                <Navigation className="w-5 h-5 text-[#4225CE]" /> Activate Daily Route Plan ({activeStaff.role})
+              </h2>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Today&apos;s Route (From → Towns → End)</label>
+                <input type="text" required value={routeName} onChange={(e) => setRouteName(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <select value={travelMode} onChange={(e) => setTravelMode(e.target.value)} className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                  <option>Two-Wheeler</option>
+                  <option>Four-Wheeler</option>
+                  <option>Bus / Train</option>
+                </select>
+                <input type="number" min={1} value={estimatedKm} onChange={(e) => setEstimatedKm(Number(e.target.value))} placeholder="Est. KM" className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#474552] dark:text-[#C8C4D3] mb-2 flex items-center gap-1.5">
+                  <CheckSquare className="w-4 h-4 text-[#EA580C]" /> Tick What You Are Planning To Do Today:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+                  {DAILY_PLAN_CHECKLIST_OPTIONS.map((item) => {
+                    const checked = plannedTasks.includes(item);
+                    return (
+                      <label
+                        key={item}
+                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-[#E4DFFF]/60 dark:bg-[#4022CD]/30 border-[#4225CE] font-semibold'
+                            : 'bg-[#F6F2FB] dark:bg-[#25242C] border-[#C8C4D3]/60 dark:border-[#35343A]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleTask(item)}
+                          className="mt-0.5 rounded text-[#4225CE]"
+                        />
+                        <span>{item}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <textarea
+                rows={2}
+                value={routeRemarks}
+                onChange={(e) => setRouteRemarks(e.target.value)}
+                placeholder="Write party names, C&F/SS/Distributor meeting targets, or extra plan notes..."
+                className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm"
+              />
+              <button type="submit" className="py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm hover:bg-[#17076E]">
+                Activate Today&apos;s Route Plan ({plannedTasks.length} Tasks Ticked)
+              </button>
+            </form>
+
+            <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3">
+              <h3 className="font-display font-bold text-lg">Your Activated Route Plans ({myRoutes.length})</h3>
+              {myRoutes.map((rp) => (
+                <div key={rp.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{rp.date} • {rp.activatedAt}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{rp.status}</span>
+                  </div>
+                  <p className="font-bold text-sm">{rp.routeName} ({rp.travelMode} • {rp.estimatedKm} km)</p>
+                  <div className="flex flex-wrap gap-1">
+                    {rp.plannedTasks.map((t) => (
+                      <span key={t} className="px-2 py-0.5 rounded-md bg-white dark:bg-[#1C1B21] border border-[#C8C4D3]/70 dark:border-[#474552] text-[11px]">✓ {t}</span>
+                    ))}
+                  </div>
+                  {rp.remarks && <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{rp.remarks}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 3. Field Visits / Floor Stock / Payment Trap */}
+        {tab === 'field-trap' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const gps = gpsCoords || (await fetchGps());
+                await onLogFieldVisit({
+                  employeeName: activeStaff.name,
+                  mobile: activeStaff.mobile,
+                  role: activeStaff.role,
+                  partyName: fvParty.trim(),
+                  partyTier: fvTier,
+                  visitType: fvType,
+                  outcome: fvOutcome.trim(),
+                  orderValue: Number(fvOrderVal),
+                  paymentCollected: Number(fvPayCollected),
+                  utrRef: fvUtr.trim(),
+                  floorStock:
+                    fvType === 'Floor Stock Audit'
+                      ? {
+                          spices: Number(fvSpices),
+                          premix: Number(fvPremix),
+                          pickles: Number(fvPickles),
+                          noodles: Number(fvNoodles),
+                        }
+                      : undefined,
+                  gpsCoords: gps,
+                  notes: fvNotes.trim(),
+                });
+                notify('Field Visit / Stock / Payment audit synced to Admin!');
+              }}
+              className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3.5"
+            >
+              <h2 className="font-display font-bold text-xl flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-[#EA580C]" /> Log Live Outlet Visit / Floor Stock / Payment
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                <select value={fvType} onChange={(e) => setFvType(e.target.value as FieldVisitRecord['visitType'])} className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                  <option value="Outlet Check-In">Outlet Check-In</option>
+                  <option value="Floor Stock Audit">Floor Stock Audit (C&amp;F/SS/Dist)</option>
+                  <option value="Payment Collection">Payment Collection to Company</option>
+                  <option value="Partner Appointment">New C&amp;F / SS / Dist Appointment</option>
+                  <option value="Form Submission">Distributor Form Collection / Submission</option>
+                </select>
+                <select value={fvTier} onChange={(e) => setFvTier(e.target.value as FieldVisitRecord['partyTier'])} className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                  <option value="CNF">C&amp;F Agency</option>
+                  <option value="SS">Super Stockiest (SS)</option>
+                  <option value="DIST">Distributor</option>
+                  <option value="RETAILER">Retailer</option>
+                  <option value="NEW_PROSPECT">New Prospect</option>
+                </select>
+              </div>
+              <input type="text" required value={fvParty} onChange={(e) => setFvParty(e.target.value)} placeholder="Party / Shop Name" className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              <input type="text" required value={fvOutcome} onChange={(e) => setFvOutcome(e.target.value)} placeholder="Meeting / Visit Outcome" className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+
+              <div className="grid grid-cols-3 gap-2">
+                <div><label className="text-[11px] font-semibold">Order (₹)</label><input type="number" value={fvOrderVal} onChange={(e) => setFvOrderVal(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
+                <div><label className="text-[11px] font-semibold">Paid (₹)</label><input type="number" value={fvPayCollected} onChange={(e) => setFvPayCollected(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
+                <div><label className="text-[11px] font-semibold">UTR / Ref</label><input type="text" value={fvUtr} onChange={(e) => setFvUtr(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
+              </div>
+
+              {fvType === 'Floor Stock Audit' && (
+                <div className="grid grid-cols-4 gap-2 rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3">
+                  <div><label className="text-[10px] font-bold">Spices Box</label><input type="number" value={fvSpices} onChange={(e) => setFvSpices(Number(e.target.value))} className="w-full rounded-lg border p-1.5 text-xs" /></div>
+                  <div><label className="text-[10px] font-bold">Premix Box</label><input type="number" value={fvPremix} onChange={(e) => setFvPremix(Number(e.target.value))} className="w-full rounded-lg border p-1.5 text-xs" /></div>
+                  <div><label className="text-[10px] font-bold">Pickles Box</label><input type="number" value={fvPickles} onChange={(e) => setFvPickles(Number(e.target.value))} className="w-full rounded-lg border p-1.5 text-xs" /></div>
+                  <div><label className="text-[10px] font-bold">Noodles Box</label><input type="number" value={fvNoodles} onChange={(e) => setFvNoodles(Number(e.target.value))} className="w-full rounded-lg border p-1.5 text-xs" /></div>
+                </div>
+              )}
+
+              <input type="text" value={fvNotes} onChange={(e) => setFvNotes(e.target.value)} placeholder="Additional field remarks" className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              <button type="submit" className="py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">
+                Log Field Activity with GPS to Admin
+              </button>
+            </form>
+
+            <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3">
+              <h3 className="font-display font-bold text-lg">Your Logged Field Visits ({myVisits.length})</h3>
+              {myVisits.map((v) => (
+                <div key={v.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3.5 flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{v.visitType} • {v.partyTier}</span>
+                    <span className="font-mono text-[11px] text-[#787583]">{v.gpsCoords || 'GPS'}</span>
+                  </div>
+                  <p className="font-bold text-sm">{v.partyName}</p>
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{v.outcome}</p>
+                  <p className="text-xs font-mono text-[#15803D] dark:text-[#86EFAC]">
+                    Order: ₹{v.orderValue.toLocaleString('en-IN')} • Collected: ₹{v.paymentCollected.toLocaleString('en-IN')} {v.utrRef ? `(${v.utrRef})` : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 4. Create Order + Auto Copy to Admin */}
         {tab === 'orders' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form
@@ -549,7 +980,7 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           </div>
         )}
 
-        {/* 3. Leave Request */}
+        {/* 5. Leave Request */}
         {tab === 'leave' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form
@@ -594,7 +1025,7 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           </div>
         )}
 
-        {/* 4. TA/DA Claim */}
+        {/* 6. TA/DA Claim */}
         {tab === 'claims' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form
@@ -616,18 +1047,9 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
               <h2 className="font-display font-bold text-xl">Submit TA / DA Expense Claim</h2>
               <input type="text" required value={clRoute} onChange={(e) => setClRoute(e.target.value)} placeholder="Travel Route" className="rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
               <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="text-[11px] font-semibold">KM</label>
-                  <input type="number" required value={clKm} onChange={(e) => setClKm(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold">TA (₹)</label>
-                  <input type="number" required value={clTa} onChange={(e) => setClTa(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold">DA (₹)</label>
-                  <input type="number" required value={clDa} onChange={(e) => setClDa(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" />
-                </div>
+                <div><label className="text-[11px] font-semibold">KM</label><input type="number" required value={clKm} onChange={(e) => setClKm(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
+                <div><label className="text-[11px] font-semibold">TA (₹)</label><input type="number" required value={clTa} onChange={(e) => setClTa(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
+                <div><label className="text-[11px] font-semibold">DA (₹)</label><input type="number" required value={clDa} onChange={(e) => setClDa(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2 text-sm" /></div>
               </div>
               <button type="submit" className="py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">
                 Submit Claim ₹{Number(clTa) + Number(clDa)} for Approval
@@ -649,7 +1071,7 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           </div>
         )}
 
-        {/* 5. DSR */}
+        {/* 7. DSR */}
         {tab === 'dsr' && (
           <form
             onSubmit={async (e) => {
@@ -682,7 +1104,7 @@ export const SalesStaffPortal: React.FC<SalesStaffPortalProps> = ({
           </form>
         )}
 
-        {/* 6. Email to Admin */}
+        {/* 8. Email to Admin */}
         {tab === 'email' && (
           <form
             onSubmit={async (e) => {

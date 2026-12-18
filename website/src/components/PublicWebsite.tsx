@@ -17,12 +17,16 @@ import {
   Users,
   ArrowRight,
   ChevronRight,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { APP_SCREENS, type ProductItem, type ProductCategory, type PriceTier } from '../data/seedData';
 
 interface PublicWebsiteProps {
   products: ProductItem[];
   dark: boolean;
+  canDownloadApk: boolean;
+  viewerLabel?: string;
   onToggleTheme: () => void;
   onOpenStaff: () => void;
   onOpenAdmin: () => void;
@@ -75,6 +79,8 @@ const CATEGORIES: { key: ProductCategory; title: string; subtitle: string; skus:
 export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   products,
   dark,
+  canDownloadApk,
+  viewerLabel,
   onToggleTheme,
   onOpenStaff,
   onOpenAdmin,
@@ -129,14 +135,25 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             >
               {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
             </button>
-            <a
-              href={apkInfo.url}
-              download="YummyFoods-Sales.apk"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-sm font-semibold shadow-sm hover:bg-[#9A3412] transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              <span>Get APK</span>
-            </a>
+            {canDownloadApk ? (
+              <a
+                href={apkInfo.url}
+                download="YummyFoods-Sales.apk"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] text-white text-sm font-semibold shadow-sm hover:bg-[#9A3412] transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Get APK</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenStaff}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EBE7EF] dark:bg-[#2A2930] text-[#474552] dark:text-[#C8C4D3] text-sm font-semibold border border-[#C8C4D3] dark:border-[#474552] hover:border-[#EA580C] transition-colors"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#EA580C]" />
+                <span>APK Locked</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenStaff}
@@ -174,15 +191,26 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href={apkInfo.url}
-                download="YummyFoods-Sales.apk"
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#EA580C] text-white font-semibold shadow-lg shadow-[#EA580C]/30 hover:bg-[#c2410c] transition-all"
-              >
-                <Download className="w-5 h-5" />
-                <span>Download Mobile App (.APK)</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 font-mono">v{apkInfo.version}</span>
-              </a>
+              {canDownloadApk ? (
+                <a
+                  href={apkInfo.url}
+                  download="YummyFoods-Sales.apk"
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#EA580C] text-white font-semibold shadow-lg shadow-[#EA580C]/30 hover:bg-[#c2410c] transition-all"
+                >
+                  <Download className="w-5 h-5" />
+                  <span>Download Mobile App (.APK)</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 font-mono">v{apkInfo.version}</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenStaff}
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#EA580C]/90 text-white font-semibold shadow-lg shadow-[#EA580C]/20 hover:bg-[#c2410c] transition-all"
+                >
+                  <Lock className="w-5 h-5" />
+                  <span>Login to Unlock .APK Download</span>
+                </button>
+              )}
               <a
                 href="./app/yummy_foods_sales_dashboard/code.html"
                 target="_blank"
@@ -396,14 +424,39 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <a
-                  href={apkInfo.url}
-                  download="YummyFoods-Sales.apk"
-                  className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#EA580C] text-white font-semibold hover:bg-[#9A3412] transition-colors shadow-sm"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Android .APK</span>
-                </a>
+                {canDownloadApk ? (
+                  <>
+                    <a
+                      href={apkInfo.url}
+                      download="YummyFoods-Sales.apk"
+                      className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#EA580C] text-white font-semibold hover:bg-[#9A3412] transition-colors shadow-sm"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download Android .APK</span>
+                    </a>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">
+                      <Unlock className="w-3.5 h-3.5" /> Unlocked ({viewerLabel || 'Authenticated'})
+                    </span>
+                  </>
+                ) : (
+                  <div className="w-full rounded-xl bg-[#FFEDE7] dark:bg-[#7F2B00]/30 border border-[#EA580C]/40 p-4 flex flex-col gap-3">
+                    <div className="flex items-start gap-2.5 text-xs text-[#7F2B00] dark:text-[#FFB599]">
+                      <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold">Login Required to Download Mobile App (.APK)</p>
+                        <p className="mt-0.5">Sign in as Sales Staff (Mobile + Password) or Master Admin to activate the APK download button.</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={onOpenStaff} className="px-4 py-2 rounded-lg bg-[#4225CE] text-white text-xs font-semibold">
+                        Staff Mobile Login
+                      </button>
+                      <button type="button" onClick={onOpenAdmin} className="px-4 py-2 rounded-lg bg-[#17076E] text-white text-xs font-semibold">
+                        Admin Login
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <a
                   href={activeScreen.path}
                   target="_blank"
