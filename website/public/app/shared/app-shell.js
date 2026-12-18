@@ -173,8 +173,28 @@
       showShellToast('Switched to ' + (next === 'dark' ? 'Dark' : 'Light') + ' Theme');
     });
 
+    // Home / Back Button on screen header
+    var homeBackBtn = document.createElement('button');
+    homeBackBtn.id = 'yf-home-back-btn';
+    homeBackBtn.type = 'button';
+    homeBackBtn.setAttribute('aria-label', 'Home Back');
+    homeBackBtn.className = 'shrink-0 inline-flex items-center gap-1 px-2.5 h-9 rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-secondary-container font-label text-label-sm transition-colors duration-state-change';
+    homeBackBtn.innerHTML = '<span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span><span class="hidden sm:inline">Home</span>';
+    homeBackBtn.addEventListener('click', function () {
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      if (currentFolder() !== 'yummy_foods_sales_dashboard') {
+        window.location.href = '../yummy_foods_sales_dashboard/code.html';
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
     rightGroup.insertBefore(fbPill, rightGroup.firstChild);
     rightGroup.insertBefore(themeBtn, rightGroup.firstChild);
+    rightGroup.insertBefore(homeBackBtn, rightGroup.firstChild);
 
     if (window.YummyFirebase) {
       window.YummyFirebase.onStatusChange(function (st) {

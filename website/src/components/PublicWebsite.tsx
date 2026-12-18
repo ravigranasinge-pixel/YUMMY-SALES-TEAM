@@ -19,6 +19,8 @@ import {
   ChevronRight,
   Lock,
   Unlock,
+  Home,
+  ArrowLeft,
 } from 'lucide-react';
 import { APP_SCREENS, type ProductItem, type ProductCategory, type PriceTier } from '../data/seedData';
 
@@ -106,12 +108,36 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     RET: 'Retailer Rate',
   }[selectedTier];
 
+  const handleHomeBack = () => {
+    if (window.scrollY > 120 || selectedCat !== 'All' || selectedTier !== 'DIST') {
+      setSelectedCat('All');
+      setSelectedTier('DIST');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] transition-colors">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#C8C4D3]/70 dark:border-[#35343A] bg-white/90 dark:bg-[#1C1B21]/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleHomeBack}
+              title="Home / Back"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F6F2FB] dark:bg-[#25242C] border border-[#C8C4D3] dark:border-[#474552] text-xs font-semibold text-[#17076E] dark:text-[#C4C0FF] hover:border-[#EA580C] transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>Home</span>
+            </button>
             <img src="./images/logo.png" alt="YUMMY FOODS" className="w-10 h-10 rounded-xl object-cover border border-[#C8C4D3] dark:border-[#474552] bg-white" />
             <div>
               <p className="font-display font-bold text-base tracking-tight text-[#17076E] dark:text-[#C4C0FF]">YUMMY FOODS</p>
@@ -593,6 +619,17 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           </div>
         </div>
       </footer>
+      {/* Floating Home / Back Button */}
+      <button
+        type="button"
+        onClick={handleHomeBack}
+        aria-label="Home Back Button"
+        className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#17076E] text-white text-xs font-semibold shadow-xl border border-white/20 hover:bg-[#EA580C] transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        <Home className="w-4 h-4" />
+        <span>Home</span>
+      </button>
     </div>
   );
 };
