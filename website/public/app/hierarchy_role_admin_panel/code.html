@@ -1,0 +1,916 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YUMMY FOODS — Hierarchy &amp; Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#EA580C',
+        'accent-container': '#FFEDE7',
+        'on-accent-container': '#7F2B00',
+        'success': '#15803D',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'brand-navy': '#17076E',
+        'brand-purple': '#4225CE',
+        'light-primary': '#050032',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#17076E',
+        'light-on-primary-container': '#E3DFFF',
+        'light-secondary': '#543EDF',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E4DFFF',
+        'light-on-secondary-container': '#160066',
+        'light-tertiary': '#9A3412',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCE',
+        'light-on-tertiary-container': '#370E00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F7FC',
+        'light-on-background': '#1C1B21',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#DCD8E1',
+        'light-surface-bright': '#FCF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2FB',
+        'light-surface-container': '#F0ECF5',
+        'light-surface-container-high': '#EBE7EF',
+        'light-surface-container-highest': '#E5E1E9',
+        'light-on-surface': '#1C1B21',
+        'light-surface-variant': '#E4E0F0',
+        'light-on-surface-variant': '#474552',
+        'light-outline': '#787583',
+        'light-outline-variant': '#C8C4D3',
+        'light-inverse-surface': '#313036',
+        'light-inverse-on-surface': '#F3EFF8',
+        'light-inverse-primary': '#C4C0FF',
+        'dark-primary': '#C4C0FF',
+        'dark-on-primary': '#29207D',
+        'dark-primary-container': '#17076E',
+        'dark-on-primary-container': '#E3DFFF',
+        'dark-secondary': '#C6BFFF',
+        'dark-on-secondary': '#2800A0',
+        'dark-secondary-container': '#4022CD',
+        'dark-on-secondary-container': '#E4DFFF',
+        'dark-tertiary': '#FFB599',
+        'dark-on-tertiary': '#5A1C00',
+        'dark-tertiary-container': '#7F2B00',
+        'dark-on-tertiary-container': '#FFDBCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131319',
+        'dark-on-background': '#E5E1E9',
+        'dark-surface': '#1C1B21',
+        'dark-surface-dim': '#131319',
+        'dark-surface-bright': '#39383F',
+        'dark-surface-container-lowest': '#0E0E13',
+        'dark-surface-container-low': '#1C1B21',
+        'dark-surface-container': '#201F25',
+        'dark-surface-container-high': '#2A2930',
+        'dark-surface-container-highest': '#35343A',
+        'dark-on-surface': '#E5E1E9',
+        'dark-surface-variant': '#474552',
+        'dark-on-surface-variant': '#C8C4D3',
+        'dark-outline': '#928F9D',
+        'dark-outline-variant': '#474552',
+        'dark-inverse-surface': '#E5E1E9',
+        'dark-inverse-on-surface': '#313036',
+        'dark-inverse-primary': '#5853AE',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <script src="../shared/firebase-config.js"></script>
+  <script src="../shared/firebase-bridge.js"></script>
+  <script src="../shared/app-shell.js"></script>
+</head>
+<body class="bg-light-background text-light-on-surface font-body text-body-md antialiased">
+  <div class="min-h-[884px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" hidden class="fixed inset-0 z-40 bg-light-inverse-surface/50 lg:hidden transition-opacity duration-surface-enter" aria-hidden="true"></div>
+
+    <!-- Collapsible Sidebar Navigation (Shell Parity) -->
+    <aside id="app-sidebar" aria-label="Primary Navigation" class="fixed inset-y-0 left-0 z-50 w-72 min-h-[884px] bg-light-primary-container text-light-on-primary-container flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[884px]===min-h-screen">
+      <div class="flex flex-col flex-1 overflow-y-auto">
+        <div class="p-gutter-lg border-b border-light-on-primary-container/15 flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <img src="../shared/images/logo.png" alt="YUMMY FOODS Logo" class="w-10 h-10 rounded-md object-cover bg-light-surface shrink-0">
+            <div>
+              <p data-design-text-token="title-md" class="font-headline text-title-md text-light-on-primary tracking-tight">YUMMY FOODS</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container">Sales Intelligence</p>
+            </div>
+          </div>
+          <button id="close-sidebar-btn" type="button" aria-label="Close navigation menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-md text-light-on-primary-container hover:bg-light-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="px-gutter-lg py-gutter-md border-b border-light-on-primary-container/15">
+          <label for="role-select" class="block font-label text-label-sm text-light-on-primary-container mb-gutter-xs">Active Access Role</label>
+          <select id="role-select" class="w-full rounded-md bg-light-primary text-light-on-primary border border-light-on-primary-container/25 font-label text-label-md px-gutter-md py-gutter-sm focus:ring-2 focus:ring-accent focus:border-accent">
+            <option value="Admin">Admin — Master Access</option>
+            <option value="ZSM">ZSM — Zonal Sales Officer</option>
+            <option value="ASM">ASM — Area Sales Manager</option>
+            <option value="SO">SO — Sales Officer</option>
+            <option value="SR">SR — Sales Representative</option>
+            <option value="Partner">C&amp;F / SS / Distributor</option>
+          </select>
+        </div>
+
+        <nav class="p-gutter-md flex flex-col gap-gutter-xs" aria-label="Dashboard modules">
+          <button type="button" data-nav-item="Dashboard" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-md">Dashboard</span>
+          </button>
+          <button type="button" data-nav-item="Sales Team" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md bg-light-secondary text-light-on-secondary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">groups</span>
+            <span data-design-text-token="label-md">Sales Team</span>
+          </button>
+          <button type="button" data-nav-item="Employee Attendance" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_available</span>
+            <span data-design-text-token="label-md">Employee Attendance</span>
+          </button>
+          <button type="button" data-nav-item="Daily Sales Report" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">summarize</span>
+            <span data-design-text-token="label-md">Daily Sales Report</span>
+          </button>
+          <button type="button" data-nav-item="Customer Management" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">storefront</span>
+            <span data-design-text-token="label-md">Customer Management</span>
+          </button>
+          <button type="button" data-nav-item="Distributor Management" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">local_shipping</span>
+            <span data-design-text-token="label-md">Distributor Management</span>
+          </button>
+          <button type="button" data-nav-item="Retailer Management" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">store</span>
+            <span data-design-text-token="label-md">Retailer Management</span>
+          </button>
+          <button type="button" data-nav-item="Sales Orders" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">shopping_cart_checkout</span>
+            <span data-design-text-token="label-md">Sales Orders</span>
+          </button>
+          <button type="button" data-nav-item="Product Catalogue" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">inventory_2</span>
+            <span data-design-text-token="label-md">Product Catalogue</span>
+          </button>
+          <button type="button" data-nav-item="Sales Targets" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">track_changes</span>
+            <span data-design-text-token="label-md">Sales Targets</span>
+          </button>
+          <button type="button" data-nav-item="Target vs Achievement" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-md">Target vs Achievement</span>
+          </button>
+          <button type="button" data-nav-item="Market Visits" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">pin_drop</span>
+            <span data-design-text-token="label-md">Market Visits</span>
+          </button>
+          <button type="button" data-nav-item="Daily Expenses" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-md">Daily Expenses</span>
+          </button>
+          <button type="button" data-nav-item="Collection &amp; Outstanding" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span>
+            <span data-design-text-token="label-md">Collection &amp; Outstanding</span>
+          </button>
+          <button type="button" data-nav-item="Incentives &amp; Commission" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">workspace_premium</span>
+            <span data-design-text-token="label-md">Incentives &amp; Commission</span>
+          </button>
+          <button type="button" data-nav-item="Sales Performance" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">trending_up</span>
+            <span data-design-text-token="label-md">Sales Performance</span>
+          </button>
+          <button type="button" data-nav-item="Reports &amp; Analytics" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">bar_chart</span>
+            <span data-design-text-token="label-md">Reports &amp; Analytics</span>
+          </button>
+          <button type="button" data-nav-item="Notifications" class="nav-link w-full flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications</span>
+              <span data-design-text-token="label-md">Notifications</span>
+            </span>
+            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm tabular-nums">4</span>
+          </button>
+          <button type="button" data-nav-item="Settings" class="nav-link w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-primary-container hover:bg-light-secondary/40 hover:text-light-on-primary font-label text-label-md text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-md">Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-light-on-primary-container/15 bg-light-primary/60">
+        <div class="flex items-center gap-gutter-md">
+          <img src="../shared/images/avatar_rajesh.png" alt="Rajesh Kulkarni" class="w-10 h-10 rounded-full object-cover border border-light-on-primary-container/30 shrink-0">
+          <div class="min-w-0 flex-1">
+            <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-primary">Rajesh Kulkarni</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-primary-container">ZSM • Western Zone</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Sticky Top Bar -->
+      <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <!-- COMPONENT: button-icon -->
+          <button id="open-sidebar-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" class="lg:hidden shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-secondary-container hover:text-light-on-secondary-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+          <img src="../shared/images/logo.png" alt="YUMMY FOODS" class="w-8 h-8 rounded-md object-cover border border-light-outline-variant shrink-0">
+          <div class="min-w-0">
+            <p data-design-text-token="label-lg" class="font-headline text-label-lg text-light-primary-container leading-tight truncate">YUMMY FOODS</p>
+            <p id="active-role-pill" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Admin Master View</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+          <button id="notif-btn" type="button" aria-label="4 pending leave &amp; claim approvals" class="relative shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-secondary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications</span>
+            <!-- COMPONENT: badge-numeric -->
+            <span id="pending-badge-count" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">4</span>
+            </span>
+          </button>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button id="quick-add-header-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-gutter-xs px-gutter-sm sm:px-gutter-md py-gutter-sm rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm shadow-sm hover:bg-light-primary-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-95">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-sm">Quick Add</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Body -->
+      <main class="flex-1 px-page-margin pt-gutter-lg pb-24 flex flex-col gap-section max-w-7xl w-full mx-auto">
+
+        <!-- Hero Banner -->
+        <section class="rounded-lg bg-gradient-to-br from-light-primary-container via-brand-purple to-light-secondary text-light-on-primary p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="inline-flex items-center gap-gutter-xs self-start px-gutter-sm py-gutter-xs rounded-full bg-light-surface/15 text-light-on-primary font-label text-label-sm">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">account_tree</span>
+              ZSM → ASM → SO → SR • Partner Portals
+            </span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-md sm:text-headline-lg text-light-on-primary leading-tight">
+              Sales Hierarchy &amp; Admin Panel
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container">
+              Full visibility across ZSM, ASM, SO, SR reporting chains, DSR proof, TA/DA claims, leave approvals, and C&amp;F / Super Stockiest / Distributor floor stock.
+            </p>
+          </div>
+
+          <!-- Active Session Status Bar -->
+          <div class="rounded-md bg-light-primary/60 border border-light-on-primary-container/20 px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-on-primary shrink-0" aria-hidden="true">shield_person</span>
+              <p id="session-banner-text" class="font-label text-label-md text-light-on-primary truncate">
+                Signed in as: Admin (Master Access • All Staff &amp; Partners)
+              </p>
+            </div>
+            <span id="session-scope-chip" class="px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm shrink-0">
+              Full Visibility
+            </span>
+          </div>
+        </section>
+
+        <!-- Dual Login Portal (Admin + Partner Phone Login) -->
+        <section class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md" aria-labelledby="portal-login-heading">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-sm">
+            <div>
+              <h2 id="portal-login-heading" data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">
+                Admin &amp; Channel Partner Login
+              </h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Master Admin (<span class="font-mono text-mono-sm text-light-on-surface">Admin / 123456</span>) or C&amp;F / SS / Distributor phone login
+              </p>
+            </div>
+            <div class="inline-flex rounded-md bg-light-surface-container-low p-1 border border-light-outline-variant self-start">
+              <button type="button" id="tab-admin-login" class="login-tab px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary font-label text-label-sm transition-colors">
+                Master Admin
+              </button>
+              <button type="button" id="tab-partner-login" class="login-tab px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors">
+                Partner Portal
+              </button>
+            </div>
+          </div>
+
+          <!-- Master Admin Login Form -->
+          <form id="admin-login-form" class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm items-end">
+            <div>
+              <label for="admin-username" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Admin Username</label>
+              <input id="admin-username" type="text" value="Admin" required class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:ring-2 focus:ring-light-secondary focus:border-light-secondary">
+            </div>
+            <div>
+              <label for="admin-password" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Password</label>
+              <input id="admin-password" type="password" value="123456" required class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface focus:ring-2 focus:ring-light-secondary focus:border-light-secondary">
+            </div>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-secondary text-light-on-secondary font-label text-label-md hover:bg-light-primary-container transition-colors">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">login</span>
+              <span>Sign In as Admin</span>
+            </button>
+          </form>
+
+          <!-- Partner Portal Login Form (C&F, SS, Distributor) -->
+          <form id="partner-login-form" hidden class="grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end">
+            <div>
+              <label for="partner-type" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Partner Type</label>
+              <select id="partner-type" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:ring-2 focus:ring-light-secondary">
+                <option value="C&amp;F">C&amp;F Agency</option>
+                <option value="SS">Super Stockiest (SS)</option>
+                <option value="Distributor">Distributor</option>
+              </select>
+            </div>
+            <div>
+              <label for="partner-phone" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Registered Phone</label>
+              <input id="partner-phone" type="tel" value="9822011223" placeholder="10-digit mobile" required class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface focus:ring-2 focus:ring-light-secondary">
+            </div>
+            <div>
+              <label for="partner-password" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Custom Password</label>
+              <input id="partner-password" type="password" value="sahyadri@26" placeholder="Your password" required class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface focus:ring-2 focus:ring-light-secondary">
+            </div>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-md hover:bg-light-primary-container transition-colors">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">storefront</span>
+              <span>Partner Sign In</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- Role Hierarchy Filter Strip -->
+        <section class="flex flex-col gap-gutter-sm" aria-label="Hierarchy Role Filter">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">
+              4-Tier Reporting Chain
+            </h2>
+            <span class="font-label text-label-sm text-light-secondary">Tap role to inspect scope</span>
+          </div>
+
+          <div class="flex flex-wrap gap-gutter-xs">
+            <button type="button" data-role-filter="ALL" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary font-label text-label-sm">All Hierarchy</button>
+            <button type="button" data-role-filter="ZSM" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container">ZSM</button>
+            <button type="button" data-role-filter="ASM" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container">ASM</button>
+            <button type="button" data-role-filter="SO" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container">SO</button>
+            <button type="button" data-role-filter="SR" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container">SR</button>
+            <button type="button" data-role-filter="PARTNER" class="role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container">C&amp;F / SS / Dist</button>
+          </div>
+
+          <!-- Hierarchy Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md mt-gutter-xs">
+            <!-- ZSM Card -->
+            <article data-hierarchy-role="ZSM" class="hierarchy-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <img src="../shared/images/avatar_rajesh.png" alt="Rajesh Kulkarni" class="w-11 h-11 rounded-full object-cover border border-light-outline-variant shrink-0">
+                  <div>
+                    <div class="flex items-center gap-gutter-xs">
+                      <span class="px-gutter-sm py-0.5 rounded-full bg-light-primary-container text-light-on-primary font-label text-label-sm">ZSM</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant">YF-ZSM-01</span>
+                    </div>
+                    <h3 class="font-title text-title-md text-light-on-surface mt-0.5">Rajesh Kulkarni</h3>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">Present</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Zonal Sales Officer • Holds complete records of team attendance, DSR with proof, TA/DA, leave approvals &amp; C&amp;F / SS / Distributor floor stock.
+              </p>
+              <div class="pt-gutter-xs border-t border-light-outline-variant/60 flex items-center justify-between text-label-sm font-label">
+                <span class="text-light-secondary">Reports to: Admin (MD)</span>
+                <span class="text-light-tertiary">4 ASMs • 14 SOs • 38 SRs</span>
+              </div>
+            </article>
+
+            <!-- ASM Card -->
+            <article data-hierarchy-role="ASM" class="hierarchy-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <img src="../shared/images/avatar_priya.png" alt="Priya Sharma" class="w-11 h-11 rounded-full object-cover border border-light-outline-variant shrink-0">
+                  <div>
+                    <div class="flex items-center gap-gutter-xs">
+                      <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-sm">ASM</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant">YF-ASM-04</span>
+                    </div>
+                    <h3 class="font-title text-title-md text-light-on-surface mt-0.5">Priya Sharma</h3>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">On Field</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Area Sales Manager (Pune &amp; Satara) • Handles all SOs, SRs, C&amp;F Agencies, Super Stockiest &amp; Distributors in zone.
+              </p>
+              <div class="pt-gutter-xs border-t border-light-outline-variant/60 flex items-center justify-between text-label-sm font-label">
+                <span class="text-light-secondary">Reports to: ZSM (Rajesh)</span>
+                <span class="text-light-tertiary">4 SOs • 12 SRs • 6 Partners</span>
+              </div>
+            </article>
+
+            <!-- SO Card -->
+            <article data-hierarchy-role="SO" class="hierarchy-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <img src="../shared/images/avatar_amit.png" alt="Amit Patil" class="w-11 h-11 rounded-full object-cover border border-light-outline-variant shrink-0">
+                  <div>
+                    <div class="flex items-center gap-gutter-xs">
+                      <span class="px-gutter-sm py-0.5 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm">SO</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant">YF-SO-12</span>
+                    </div>
+                    <h3 class="font-title text-title-md text-light-on-surface mt-0.5">Amit Patil</h3>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Sales Officer (Satara District) • Manages Distributors, Retailers, and all SRs working under him.
+              </p>
+              <div class="pt-gutter-xs border-t border-light-outline-variant/60 flex items-center justify-between text-label-sm font-label">
+                <span class="text-light-secondary">Reports to: ASM (Priya)</span>
+                <span class="text-light-tertiary">5 SRs • 8 Dist • 142 Retailers</span>
+              </div>
+            </article>
+
+            <!-- SR Card -->
+            <article data-hierarchy-role="SR" class="hierarchy-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <img src="../shared/images/avatar_rohan.png" alt="Rohan Jadhav" class="w-11 h-11 rounded-full object-cover border border-light-outline-variant shrink-0">
+                  <div>
+                    <div class="flex items-center gap-gutter-xs">
+                      <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">SR</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant">YF-SR-29</span>
+                    </div>
+                    <h3 class="font-title text-title-md text-light-on-surface mt-0.5">Rohan Jadhav</h3>
+                  </div>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">Beat Active</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">
+                Sales Representative (Wai &amp; Karad) • Handles Retailers, shelf stock, payment collections &amp; raising bills from Distributors.
+              </p>
+              <div class="pt-gutter-xs border-t border-light-outline-variant/60 flex items-center justify-between text-label-sm font-label">
+                <span class="text-light-secondary">Reports to: SO (Amit)</span>
+                <span class="text-light-tertiary">38 Retailers • ₹42,800 Today</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Operational Command Tabs (ZSM / Admin / Partner) -->
+        <section class="flex flex-col gap-gutter-md" aria-label="Operational Records">
+          <div class="flex overflow-x-auto gap-gutter-xs pb-1" role="tablist">
+            <button type="button" role="tab" aria-selected="true" data-ops-tab="leave" class="ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary font-label text-label-md">
+              Attendance &amp; Leaves
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-ops-tab="dsr" class="ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-md">
+              DSR &amp; Proof
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-ops-tab="tada" class="ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-md">
+              Travel &amp; DA
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-ops-tab="stock" class="ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-md">
+              Floor Stock (C&amp;F / SS / Dist)
+            </button>
+          </div>
+
+          <!-- Panel 1: Attendance & Leave Requests -->
+          <div id="panel-leave" class="ops-panel flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-3 gap-gutter-sm">
+              <div class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md text-center">
+                <p class="font-headline text-title-lg text-light-on-surface tabular-nums">52 / 56</p>
+                <p class="font-label text-label-sm text-light-on-surface-variant">Staff Present</p>
+              </div>
+              <div class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md text-center">
+                <p id="pending-leave-count" class="font-headline text-title-lg text-light-tertiary tabular-nums">2</p>
+                <p class="font-label text-label-sm text-light-on-surface-variant">Pending Leaves</p>
+              </div>
+              <div class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md text-center">
+                <p class="font-headline text-title-lg text-light-secondary tabular-nums">92.8%</p>
+                <p class="font-label text-label-sm text-light-on-surface-variant">Attendance Rate</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <!-- Leave Request 1 -->
+              <article class="leave-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <img src="../shared/images/avatar_sneha.png" alt="Sneha Deshpande" class="w-10 h-10 rounded-full object-cover shrink-0">
+                    <div>
+                      <h3 class="font-title text-title-md text-light-on-surface">Sneha Deshpande (SR • Kolhapur)</h3>
+                      <p class="font-body text-body-sm text-light-on-surface-variant">18 Dec – 19 Dec 2026 (2 Days) • Family Function</p>
+                    </div>
+                  </div>
+                  <span class="leave-status px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">Pending</span>
+                </div>
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant/60">
+                  <button type="button" data-leave-action="Rejected" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-light-error-container text-light-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity">
+                    Reject
+                  </button>
+                  <button type="button" data-leave-action="Approved" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 transition-opacity">
+                    Approve
+                  </button>
+                </div>
+              </article>
+
+              <!-- Leave Request 2 -->
+              <article class="leave-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <img src="../shared/images/avatar_amit.png" alt="Kiran Bhosale" class="w-10 h-10 rounded-full object-cover shrink-0">
+                    <div>
+                      <h3 class="font-title text-title-md text-light-on-surface">Kiran Bhosale (SO • Sangli)</h3>
+                      <p class="font-body text-body-sm text-light-on-surface-variant">21 Dec 2026 (1 Day) • Medical Checkup</p>
+                    </div>
+                  </div>
+                  <span class="leave-status px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">Pending</span>
+                </div>
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant/60">
+                  <button type="button" data-leave-action="Rejected" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-light-error-container text-light-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity">
+                    Reject
+                  </button>
+                  <button type="button" data-leave-action="Approved" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90 transition-opacity">
+                    Approve
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Panel 2: DSR & Proof -->
+          <div id="panel-dsr" hidden class="ops-panel flex flex-col gap-gutter-sm">
+            <article class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <p class="font-mono text-mono-sm text-light-secondary">DSR-2026-1217 • Reported to SO Amit</p>
+                  <h3 class="font-title text-title-md text-light-on-surface">Rohan Jadhav (SR • Wai Beat)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">18 Outlets Visited • 11 Bills Raised via Mahalaxmi Dist.</p>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">GPS + Photo</span>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant/60">
+                <p class="font-headline text-title-md text-light-on-surface tabular-nums">₹42,800</p>
+                <span class="font-label text-label-sm text-light-tertiary">Proof Verified 05:14 PM</span>
+              </div>
+            </article>
+
+            <article class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <p class="font-mono text-mono-sm text-light-secondary">DSR-2026-1217 • Reported to ASM Priya</p>
+                  <h3 class="font-title text-title-md text-light-on-surface">Amit Patil (SO • Satara)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">3 Distributor Audits • 5 SR Joint Calls Completed</p>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">GPS + Photo</span>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant/60">
+                <p class="font-headline text-title-md text-light-on-surface tabular-nums">₹1,68,400</p>
+                <span class="font-label text-label-sm text-light-tertiary">Proof Verified 04:40 PM</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Panel 3: Travel & DA -->
+          <div id="panel-tada" hidden class="ops-panel flex flex-col gap-gutter-sm">
+            <article class="leave-card bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <p class="font-mono text-mono-sm text-light-secondary">TA/DA-884 • 84 km Bike Route</p>
+                  <h3 class="font-title text-title-md text-light-on-surface">Rohan Jadhav (SR) — Satara → Wai → Panchgani</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">TA ₹420 + Daily Allowance ₹350 = ₹770</p>
+                </div>
+                <span class="leave-status px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">Pending</span>
+              </div>
+              <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant/60">
+                <button type="button" data-leave-action="Rejected" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-light-error-container text-light-on-error-container font-label text-label-sm">Reject</button>
+                <button type="button" data-leave-action="Approved" class="leave-action-btn px-gutter-md py-gutter-xs rounded-md bg-success-container text-on-success-container font-label text-label-sm">Approve ₹770</button>
+              </div>
+            </article>
+
+            <article class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <p class="font-mono text-mono-sm text-light-secondary">TA/DA-881 • 142 km Car Route</p>
+                  <h3 class="font-title text-title-md text-light-on-surface">Priya Sharma (ASM) — Pune → Satara → Karad</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">TA ₹1,278 + Daily Allowance ₹600 = ₹1,878</p>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">Approved</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Panel 4: Floor Stock (C&F / SS / Distributor) -->
+          <div id="panel-stock" hidden class="ops-panel flex flex-col gap-gutter-sm">
+            <article data-hierarchy-role="PARTNER" class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-light-primary-container text-light-on-primary font-label text-label-sm">C&amp;F Agency</span>
+                  <h3 class="font-title text-title-md text-light-on-surface mt-1">Sahyadri C&amp;F Agency (Satara)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">Login: 9822011223 • Spices: 640 Box • Premix: 380 Box • Noodles: 410 Box • Pickles: 215 Box</p>
+                </div>
+                <span class="font-headline text-title-md text-light-secondary tabular-nums">1,645 Box</span>
+              </div>
+            </article>
+
+            <article data-hierarchy-role="PARTNER" class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-sm">Super Stockiest (SS)</span>
+                  <h3 class="font-title text-title-md text-light-on-surface mt-1">Deccan Super Stockiest (Pune)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">Login: 9823044556 • Spices: 410 Box • Premix: 225 Box • Noodles: 190 Box • Pickles: 98 Box</p>
+                </div>
+                <span class="font-headline text-title-md text-light-secondary tabular-nums">923 Box</span>
+              </div>
+            </article>
+
+            <article data-hierarchy-role="PARTNER" class="bg-light-surface rounded-lg border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <span class="px-gutter-sm py-0.5 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm">Distributor</span>
+                  <h3 class="font-title text-title-md text-light-on-surface mt-1">Mahalaxmi Distributors (Wai)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">Login: 9765088991 • Spices: 145 Box • Premix: 82 Box • Noodles: 64 Box • Pickles: 24 Box (Low)</p>
+                </div>
+                <span class="font-headline text-title-md text-light-tertiary tabular-nums">315 Box</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Company Footer -->
+        <footer class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs text-center sm:text-left">
+          <p class="font-headline text-title-md text-light-primary-container">YUMMY FOODS — Spices, Premix Foods, Pickles &amp; Noodles</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant">No. 47/64, Near Old Ice Factory, Vai, Satara, Maharashtra – 415002</p>
+          <p class="font-label text-label-sm text-light-secondary">http://yummybazar.in • contact@yummybazar.in</p>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Feedback Banner -->
+  <div id="toast-banner" hidden role="status" aria-live="polite" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary font-label text-label-md shadow-lg border border-light-on-primary-container/20"></div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar-btn');
+      const closeBtn = document.getElementById('close-sidebar-btn');
+      const toast = document.getElementById('toast-banner');
+
+      function showToast(msg) {
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.hidden = false;
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+      }
+
+      function openSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.hidden = false;
+      }
+      function closeSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.hidden = true;
+      }
+      if (openBtn) openBtn.addEventListener('click', openSidebar);
+      if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+      if (backdrop) backdrop.addEventListener('click', closeSidebar);
+
+      // Login Tab Switcher
+      const tabAdmin = document.getElementById('tab-admin-login');
+      const tabPartner = document.getElementById('tab-partner-login');
+      const formAdmin = document.getElementById('admin-login-form');
+      const formPartner = document.getElementById('partner-login-form');
+      const sessionText = document.getElementById('session-banner-text');
+      const sessionChip = document.getElementById('session-scope-chip');
+      const rolePill = document.getElementById('active-role-pill');
+
+      tabAdmin.addEventListener('click', () => {
+        formAdmin.hidden = false;
+        formPartner.hidden = true;
+        tabAdmin.className = 'login-tab px-gutter-md py-gutter-xs rounded-md bg-light-primary-container text-light-on-primary font-label text-label-sm transition-colors';
+        tabPartner.className = 'login-tab px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors';
+      });
+
+      tabPartner.addEventListener('click', () => {
+        formAdmin.hidden = true;
+        formPartner.hidden = false;
+        tabPartner.className = 'login-tab px-gutter-md py-gutter-xs rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm transition-colors';
+        tabAdmin.className = 'login-tab px-gutter-md py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors';
+      });
+
+      formAdmin.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const u = document.getElementById('admin-username').value.trim();
+        const p = document.getElementById('admin-password').value.trim();
+        if (u === 'Admin' && p === '123456') {
+          sessionText.textContent = 'Signed in as: Admin (Master Access • All Staff & Partners)';
+          sessionChip.textContent = 'Full Visibility';
+          rolePill.textContent = 'Admin Master View';
+          showToast('Master Admin authenticated');
+        } else {
+          showToast('Invalid credentials (use Admin / 123456)');
+        }
+      });
+
+      formPartner.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const type = document.getElementById('partner-type').value;
+        const phone = document.getElementById('partner-phone').value.trim();
+        const pass = document.getElementById('partner-password').value.trim();
+        if (phone.length >= 10 && pass.length >= 4) {
+          sessionText.textContent = 'Partner Portal: ' + type + ' (' + phone + ')';
+          sessionChip.textContent = type + ' Scope';
+          rolePill.textContent = type + ' Portal';
+          showToast('Signed in to ' + type + ' Portal (' + phone + ')');
+        } else {
+          showToast('Enter valid 10-digit phone & password');
+        }
+      });
+
+      // Hierarchy Filter
+      document.querySelectorAll('.role-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-role-filter');
+          document.querySelectorAll('.role-filter-btn').forEach((b) => {
+            b.className = 'role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-secondary-container';
+          });
+          btn.className = 'role-filter-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary font-label text-label-sm';
+          document.querySelectorAll('.hierarchy-card').forEach((card) => {
+            const role = card.getAttribute('data-hierarchy-role');
+            card.hidden = !(target === 'ALL' || role === target);
+          });
+          showToast('Filtered hierarchy: ' + target);
+        });
+      });
+
+      // Operational Tabs
+      document.querySelectorAll('.ops-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-ops-tab');
+          document.querySelectorAll('.ops-tab-btn').forEach((b) => {
+            b.setAttribute('aria-selected', 'false');
+            b.className = 'ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface border border-light-outline-variant text-light-on-surface font-label text-label-md';
+          });
+          btn.setAttribute('aria-selected', 'true');
+          btn.className = 'ops-tab-btn shrink-0 px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary font-label text-label-md';
+          document.querySelectorAll('.ops-panel').forEach((p) => { p.hidden = true; });
+          document.getElementById('panel-' + tab).hidden = false;
+        });
+      });
+
+      // Leave & Claim Approve / Reject
+      let pendingLeaves = 2;
+      const pendingLeaveEl = document.getElementById('pending-leave-count');
+      document.querySelectorAll('.leave-action-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const card = btn.closest('.leave-card');
+          const statusEl = card.querySelector('.leave-status');
+          const action = btn.getAttribute('data-leave-action');
+          const wasPending = statusEl.textContent.trim() === 'Pending';
+          statusEl.textContent = action;
+          if (action === 'Approved') {
+            statusEl.className = 'leave-status px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0';
+          } else {
+            statusEl.className = 'leave-status px-gutter-sm py-gutter-xs rounded-full bg-error-container text-on-error-container font-label text-label-sm shrink-0';
+          }
+          if (wasPending && pendingLeaves > 0 && card.closest('#panel-leave')) {
+            pendingLeaves--;
+            if (pendingLeaveEl) pendingLeaveEl.textContent = String(pendingLeaves);
+          }
+          showToast('Request marked ' + action);
+        });
+      });
+
+      const NAV_ROUTES = {
+        'Dashboard': '../yummy_foods_sales_dashboard/code.html',
+        'Sales Team': '../sales_team_leaderboard/code.html',
+        'Employee Attendance': '../hierarchy_role_admin_panel/code.html',
+        'Daily Sales Report': '../hierarchy_role_admin_panel/code.html',
+        'Customer Management': '../sales_partner_report_board/code.html',
+        'Distributor Management': '../hierarchy_role_admin_panel/code.html',
+        'Retailer Management': '../sales_partner_report_board/code.html',
+        'Sales Orders': '../order_form_tiered_dropdown/code.html',
+        'Product Catalogue': '../product_catalogue/code.html',
+        'Sales Targets': '../sales_orders_daily_sales/code.html',
+        'Target vs Achievement': '../sales_orders_daily_sales/code.html',
+        'Market Visits': '../hierarchy_role_admin_panel/code.html',
+        'Daily Expenses': '../hierarchy_role_admin_panel/code.html',
+        'Collection & Outstanding': '../sales_orders_daily_sales/code.html',
+        'Incentives & Commission': '../sales_team_leaderboard/code.html',
+        'Sales Performance': '../sales_team_leaderboard/code.html',
+        'Reports & Analytics': '../sales_partner_report_board/code.html'
+      };
+      document.querySelectorAll('.nav-link').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = btn.getAttribute('data-nav-item');
+          const dest = NAV_ROUTES[item];
+          if (dest && !window.location.pathname.endsWith(dest.replace('..', ''))) {
+            window.location.href = dest;
+            return;
+          }
+          showToast('Opened ' + item);
+          if (window.innerWidth < 1024) closeSidebar();
+        });
+      });
+      const quickAddBtn = document.getElementById('quick-add-header-btn');
+      if (quickAddBtn) quickAddBtn.addEventListener('click', () => showToast('New staff / partner onboarding ready'));
+      const notifBtn = document.getElementById('notif-btn');
+      if (notifBtn) notifBtn.addEventListener('click', () => showToast('4 pending ZSM approvals'));
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,941 @@
+import React, { useState } from 'react';
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  Package,
+  Users,
+  Store,
+  ClipboardCheck,
+  Database,
+  LogOut,
+  ArrowLeft,
+  Sun,
+  Moon,
+  Plus,
+  Trash2,
+  Check,
+  X,
+  Download,
+  Flame,
+  KeyRound,
+  RefreshCw,
+} from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type {
+  ProductItem,
+  EmployeeItem,
+  PartnerItem,
+  OrderItem,
+  LeaveRequestItem,
+  TadaClaimItem,
+  DsrReportItem,
+  UserRoleItem,
+  PriceTier,
+  OrderStatus,
+  ProductCategory,
+} from '../data/seedData';
+import {
+  getSavedFirebaseConfig,
+  saveFirebaseConfig,
+  clearFirebaseConfig,
+  loginWithFirebase,
+  registerWithFirebase,
+  logoutFirebase,
+  seedAllFirestoreCollections,
+  type FirebaseConfigObj,
+} from '../lib/firebase';
+
+export type BackendTab = 'overview' | 'orders' | 'products' | 'team' | 'partners' | 'approvals' | 'firebase';
+
+interface AdminBackendPanelProps {
+  dark: boolean;
+  onToggleTheme: () => void;
+  onBackToWebsite: () => void;
+  firebaseUser: User | null;
+  demoMode: boolean;
+  onEnterDemo: () => void;
+  onExitDemo: () => void;
+  products: ProductItem[];
+  employees: EmployeeItem[];
+  partners: PartnerItem[];
+  orders: OrderItem[];
+  leaves: LeaveRequestItem[];
+  tadas: TadaClaimItem[];
+  dsrs: DsrReportItem[];
+  userRoles: UserRoleItem[];
+  onCreateOrder: (order: Omit<OrderItem, 'id' | 'createdAt'>) => Promise<void>;
+  onUpdateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
+  onSaveProduct: (product: ProductItem) => Promise<void>;
+  onDeleteProduct: (id: string) => Promise<void>;
+  onLeaveDecision: (id: string, status: 'Approved' | 'Rejected') => Promise<void>;
+  onTadaDecision: (id: string, status: 'Approved' | 'Rejected') => Promise<void>;
+  onUpdateUserRole: (uid: string, role: UserRoleItem['role']) => Promise<void>;
+  apkUrl: string;
+}
+
+export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
+  dark,
+  onToggleTheme,
+  onBackToWebsite,
+  firebaseUser,
+  demoMode,
+  onEnterDemo,
+  onExitDemo,
+  products,
+  employees,
+  partners,
+  orders,
+  leaves,
+  tadas,
+  dsrs,
+  userRoles,
+  onCreateOrder,
+  onUpdateOrderStatus,
+  onSaveProduct,
+  onDeleteProduct,
+  onLeaveDecision,
+  onTadaDecision,
+  onUpdateUserRole,
+  apkUrl,
+}) => {
+  const [activeTab, setActiveTab] = useState<BackendTab>('overview');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('admin@yummybazar.in');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const existingCfg = getSavedFirebaseConfig();
+  const [cfgText, setCfgText] = useState(
+    existingCfg ? JSON.stringify(existingCfg, null, 2) : '',
+  );
+  const [showCfgPanel, setShowCfgPanel] = useState(!existingCfg);
+
+  // Order creation form state
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [ordTier, setOrdTier] = useState<PriceTier>('DIST');
+  const [ordParty, setOrdParty] = useState('Mahalaxmi Distributors (Wai)');
+  const [ordSkuId, setOrdSkuId] = useState(products[0]?.id || 'garam-10g');
+  const [ordQty, setOrdQty] = useState(5);
+  const [ordPay, setOrdPay] = useState('NEFT / UPI');
+
+  // Product modal state
+  const [showProductModal, setShowProductModal] = useState(false);
+  const [prodName, setProdName] = useState('');
+  const [prodSku, setProdSku] = useState('');
+  const [prodCat, setProdCat] = useState<ProductCategory>('Spices');
+  const [prodMrp, setProdMrp] = useState(450);
+  const [prodGst, setProdGst] = useState(5);
+  const [prodDist, setProdDist] = useState(310);
+  const [prodStock, setProdStock] = useState(200);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3000);
+  };
+
+  const isAuthenticated = Boolean(firebaseUser || demoMode);
+  const isFirebaseLive = Boolean(firebaseUser && getSavedFirebaseConfig());
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      if (authMode === 'login') {
+        await loginWithFirebase(email.trim(), password);
+        notify('Signed in with Firebase Authentication');
+      } else {
+        await registerWithFirebase(email.trim(), password, displayName.trim() || 'Team Member');
+        notify('Account created & signed in via Firebase Auth');
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Authentication failed');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSaveConfig = () => {
+    try {
+      const parsed = JSON.parse(cfgText.trim()) as FirebaseConfigObj;
+      if (!parsed.apiKey || !parsed.projectId) {
+        setAuthError('Firebase config must include apiKey and projectId');
+        return;
+      }
+      saveFirebaseConfig(parsed);
+      setAuthError('');
+      setShowCfgPanel(false);
+      notify(`Connected Firebase project: ${parsed.projectId}`);
+    } catch {
+      setAuthError('Invalid JSON format for Firebase config');
+    }
+  };
+
+  const handleSeedFirestore = async () => {
+    if (!firebaseUser) {
+      notify('Sign in with Firebase Auth first to seed Firestore');
+      return;
+    }
+    try {
+      await seedAllFirestoreCollections(firebaseUser.uid);
+      notify('All Yummy Foods collections seeded to Cloud Firestore!');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Seed failed (check Firestore rules)');
+    }
+  };
+
+  const handleCreateOrderSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sku = products.find((p) => p.id === ordSkuId) || products[0];
+    if (!sku) return;
+    const rate =
+      ordTier === 'CNF' ? sku.cnfRate : ordTier === 'SS' ? sku.ssRate : ordTier === 'DIST' ? sku.distRate : sku.retRate;
+    const sub = Number((rate * ordQty).toFixed(2));
+    const gst = Number((sub * (sku.gst / 100)).toFixed(2));
+    const grand = Number((sub + gst).toFixed(2));
+    await onCreateOrder({
+      orderNo: `#SO-${Math.floor(5000 + Math.random() * 4000)}`,
+      tier: ordTier,
+      partyName: ordParty,
+      repName: firebaseUser?.email || 'Admin Master',
+      paymentTerms: ordPay,
+      boxesCount: ordQty,
+      subtotal: sub,
+      gstTotal: gst,
+      grandTotal: grand,
+      status: 'Pending',
+      notes: `${ordQty} Box × ${sku.name}`,
+    });
+    setShowOrderModal(false);
+    notify('Order saved to backend');
+  };
+
+  const handleAddProductSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = prodSku.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || `sku-${Date.now()}`;
+    const catImg =
+      prodCat === 'Spices'
+        ? './images/cat_spices.png'
+        : prodCat === 'Premix'
+        ? './images/cat_premix.png'
+        : prodCat === 'Pickles'
+        ? './images/cat_pickles.png'
+        : './images/cat_noodles.png';
+
+    await onSaveProduct({
+      id,
+      skuCode: prodSku.trim() || `YF-${Date.now().toString().slice(-4)}`,
+      cat: prodCat,
+      name: prodName.trim(),
+      mrp: Number(prodMrp),
+      ptr: Number((prodDist * 1.1).toFixed(2)),
+      gst: Number(prodGst),
+      cnfRate: Number((prodDist * 0.87).toFixed(2)),
+      ssRate: Number((prodDist * 0.92).toFixed(2)),
+      distRate: Number(prodDist),
+      retRate: Number((prodDist * 1.1).toFixed(2)),
+      stockCases: Number(prodStock),
+      image: catImg,
+    });
+    setShowProductModal(false);
+    setProdName('');
+    setProdSku('');
+    notify('Product SKU saved');
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] flex flex-col">
+        <header className="border-b border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] px-4 sm:px-6 h-16 flex items-center justify-between">
+          <button type="button" onClick={onBackToWebsite} className="inline-flex items-center gap-2 text-sm font-semibold text-[#17076E] dark:text-[#C4C0FF]">
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Website</span>
+          </button>
+          <button type="button" onClick={onToggleTheme} className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center">
+            {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
+          </button>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Firebase Auth Card */}
+            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 sm:p-8 shadow-lg flex flex-col gap-5">
+              <div className="flex items-center gap-3">
+                <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-xl border border-[#C8C4D3] bg-white object-cover" />
+                <div>
+                  <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Backend Admin Panel</h1>
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Firebase Authentication &amp; Cloud Firestore Control Center</p>
+                </div>
+              </div>
+
+              <div className="flex gap-2 p-1 rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] border border-[#C8C4D3]/60 dark:border-[#35343A]">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                    authMode === 'login' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
+                  }`}
+                >
+                  Sign In (Firebase Auth)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                    authMode === 'register' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
+
+              {authError && (
+                <div className="rounded-xl bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB] px-4 py-3 text-xs font-medium">
+                  {authError}
+                </div>
+              )}
+
+              <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4">
+                {authMode === 'register' && (
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="e.g., Vikram Deshmukh"
+                      className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter Firebase user password"
+                    className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authBusy || !existingCfg}
+                  className="w-full py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm hover:bg-[#17076E] disabled:opacity-50 transition-colors"
+                >
+                  {authBusy ? 'Authenticating...' : authMode === 'login' ? 'Sign In with Firebase' : 'Register with Firebase'}
+                </button>
+              </form>
+
+              <div className="pt-3 border-t border-[#C8C4D3]/60 dark:border-[#35343A] flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={onEnterDemo}
+                  className="w-full py-2.5 rounded-xl bg-[#EA580C] text-white font-semibold text-sm hover:bg-[#9A3412] transition-colors"
+                >
+                  Open Local Sandbox Mode (No Firebase Keys Required)
+                </button>
+                <p className="text-[11px] text-center text-[#474552] dark:text-[#C8C4D3]">
+                  Paste your Firebase Web Config on the right to switch from Sandbox to live Cloud Firestore &amp; Auth.
+                </p>
+              </div>
+            </div>
+
+            {/* Firebase Config Setup Card */}
+            <div className="lg:col-span-5 rounded-2xl bg-[#17076E] text-white p-6 shadow-lg flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FFB599]">
+                  <Flame className="w-4 h-4 text-[#EA580C]" /> Firebase Project Link
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${existingCfg ? 'bg-[#15803D] text-white' : 'bg-white/15 text-[#E3DFFF]'}`}>
+                  {existingCfg ? existingCfg.projectId : 'Not Configured'}
+                </span>
+              </div>
+              <p className="text-xs text-[#E3DFFF] leading-relaxed">
+                Paste your Firebase Web App <code className="font-mono text-[#FFB599]">firebaseConfig</code> JSON below. Once saved, both the Backend Admin Panel and the Mobile App use your live Firebase Auth &amp; Firestore database.
+              </p>
+              <textarea
+                rows={8}
+                value={cfgText}
+                onChange={(e) => setCfgText(e.target.value)}
+                placeholder={'{\n  "apiKey": "AIza...",\n  "authDomain": "your-app.firebaseapp.com",\n  "projectId": "your-app",\n  "storageBucket": "your-app.appspot.com",\n  "messagingSenderId": "...",\n  "appId": "..."\n}'}
+                className="w-full rounded-xl bg-[#050032] border border-white/20 p-3 font-mono text-xs text-[#E3DFFF] placeholder:text-white/35"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveConfig}
+                  className="flex-1 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#c2410c] transition-colors"
+                >
+                  Save &amp; Connect Firebase
+                </button>
+                {existingCfg && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearFirebaseConfig();
+                      setCfgText('');
+                      notify('Cleared Firebase config');
+                    }}
+                    className="px-3 py-2.5 rounded-xl bg-white/10 text-xs font-semibold hover:bg-white/20"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const totalRevenue = orders.reduce((s, o) => s + Number(o.grandTotal || 0), 0);
+  const pendingLeavesCount = leaves.filter((l) => l.status === 'Pending').length;
+  const pendingTadaCount = tadas.filter((t) => t.status === 'Pending').length;
+
+  const navItems: { id: BackendTab; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'overview', label: 'Executive Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'orders', label: 'Sales Orders & Billing', icon: <ShoppingCart className="w-4 h-4" />, badge: orders.length },
+    { id: 'products', label: 'Product Catalogue (SKUs)', icon: <Package className="w-4 h-4" />, badge: products.length },
+    { id: 'team', label: 'Sales Team (ZSM/ASM/SO/SR)', icon: <Users className="w-4 h-4" />, badge: employees.length },
+    { id: 'partners', label: 'Channel Partners & Stock', icon: <Store className="w-4 h-4" />, badge: partners.length },
+    { id: 'approvals', label: 'Leave, TA/DA & DSR', icon: <ClipboardCheck className="w-4 h-4" />, badge: pendingLeavesCount + pendingTadaCount },
+    { id: 'firebase', label: 'Firebase Auth, Data & APK', icon: <Database className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] flex flex-col lg:flex-row">
+      {/* Sidebar */}
+      <aside className="w-full lg:w-72 bg-[#17076E] text-[#E3DFFF] flex flex-col justify-between shrink-0">
+        <div>
+          <div className="p-4 border-b border-white/15 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <img src="./images/logo.png" alt="YUMMY FOODS" className="w-10 h-10 rounded-xl bg-white object-cover" />
+              <div>
+                <p className="font-display font-bold text-sm text-white">YUMMY FOODS</p>
+                <p className="text-[11px] text-[#C4C0FF]">Firebase Backend Panel</p>
+              </div>
+            </div>
+            <button type="button" onClick={onBackToWebsite} className="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+              Site
+            </button>
+          </div>
+
+          <div className="p-3 border-b border-white/15">
+            <div className="rounded-xl bg-[#050032]/70 px-3 py-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#C4C0FF]">{isFirebaseLive ? 'Firebase Auth Live' : 'Local Sandbox Mode'}</p>
+                <p className="text-xs font-semibold text-white truncate">{firebaseUser?.email || 'Admin Master (Demo)'}</p>
+              </div>
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isFirebaseLive ? 'bg-[#86EFAC]' : 'bg-[#EA580C]'}`} />
+            </div>
+          </div>
+
+          <nav className="p-3 flex flex-row lg:flex-col gap-1 overflow-x-auto">
+            {navItems.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setActiveTab(n.id)}
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                  activeTab === n.id ? 'bg-[#543EDF] text-white' : 'text-[#E3DFFF] hover:bg-white/10'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  {n.icon}
+                  <span>{n.label}</span>
+                </span>
+                {typeof n.badge === 'number' && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/25 font-mono">{n.badge}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="p-3 border-t border-white/15 hidden lg:flex flex-col gap-2">
+          <a
+            href={apkUrl}
+            download="YummyFoods-Sales.apk"
+            className="w-full py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#c2410c]"
+          >
+            <Download className="w-3.5 h-3.5" /> Download APK
+          </a>
+          <button
+            type="button"
+            onClick={async () => {
+              if (firebaseUser) await logoutFirebase();
+              onExitDemo();
+            }}
+            className="w-full py-2 rounded-xl bg-white/10 text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-white/20"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 h-16 border-b border-[#C8C4D3] dark:border-[#35343A] bg-white/90 dark:bg-[#1C1B21]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display font-bold text-lg capitalize">{navItems.find((n) => n.id === activeTab)?.label}</h1>
+            <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">
+              {isFirebaseLive ? `Connected to Firestore (${existingCfg?.projectId})` : 'Running in Local Sandbox — connect Firebase in Settings tab'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {isFirebaseLive && (
+              <button
+                type="button"
+                onClick={handleSeedFirestore}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold hover:opacity-90"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Seed Firestore
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center"
+            >
+              {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (firebaseUser) await logoutFirebase();
+                onExitDemo();
+              }}
+              className="lg:hidden px-3 py-1.5 rounded-lg bg-[#17076E] text-white text-xs font-semibold"
+            >
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+          {activeTab === 'overview' && (
+            <>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Total Tracked Orders</p>
+                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">₹{totalRevenue.toLocaleString('en-IN')}</p>
+                  <span className="text-[11px] font-semibold text-[#15803D] dark:text-[#86EFAC]">{orders.length} active orders</span>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Catalog SKUs</p>
+                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{products.length}</p>
+                  <span className="text-[11px] font-semibold text-[#543EDF] dark:text-[#C6BFFF]">4 Culinary Lines</span>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Field Sales Team</p>
+                  <p className="font-display font-bold text-2xl mt-1 tabular-nums">{employees.length}</p>
+                  <span className="text-[11px] font-semibold text-[#15803D] dark:text-[#86EFAC]">ZSM → ASM → SO → SR</span>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 shadow-sm">
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Pending Approvals</p>
+                  <p className="font-display font-bold text-2xl mt-1 text-[#EA580C] tabular-nums">{pendingLeavesCount + pendingTadaCount}</p>
+                  <span className="text-[11px] text-[#474552] dark:text-[#C8C4D3]">Leaves &amp; TA/DA Claims</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="font-display font-bold text-lg">Recent Orders</h2>
+                    <button type="button" onClick={() => setActiveTab('orders')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">View All →</button>
+                  </div>
+                  <div className="flex flex-col gap-2.5">
+                    {orders.slice(0, 5).map((o) => (
+                      <div key={o.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{o.orderNo} • {o.tier}</p>
+                          <p className="font-semibold text-sm truncate">{o.partyName}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-display font-bold text-sm tabular-nums">₹{o.grandTotal.toLocaleString('en-IN')}</p>
+                          <span className="text-[11px] font-semibold text-[#EA580C]">{o.status}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="font-display font-bold text-lg">Top Field Executives</h2>
+                    <button type="button" onClick={() => setActiveTab('team')} className="text-xs font-semibold text-[#543EDF] dark:text-[#C6BFFF]">Full Team →</button>
+                  </div>
+                  <div className="flex flex-col gap-2.5">
+                    {employees.slice(0, 5).map((emp) => (
+                      <div key={emp.id} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img src={emp.avatar} alt={emp.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm truncate">{emp.name}</p>
+                            <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{emp.role} • {emp.zone}</p>
+                          </div>
+                        </div>
+                        <span className="font-mono text-xs font-bold text-[#15803D] dark:text-[#86EFAC] shrink-0">
+                          ₹{(emp.totalSales / 100000).toFixed(2)}L
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'orders' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xl">Sales Orders &amp; Tiered Billing</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowOrderModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#9A3412]"
+                >
+                  <Plus className="w-4 h-4" /> Create Tiered Order
+                </button>
+              </div>
+              <div className="flex flex-col gap-3">
+                {orders.map((o) => (
+                  <div key={o.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{o.orderNo} • {o.tier} Tier • {o.paymentTerms}</p>
+                      <h3 className="font-display font-bold text-base">{o.partyName}</h3>
+                      <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Rep: {o.repName} • {o.boxesCount} Boxes • {o.notes || 'Standard order'}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <p className="font-display font-bold text-lg tabular-nums">₹{o.grandTotal.toLocaleString('en-IN')}</p>
+                      <select
+                        value={o.status}
+                        onChange={(e) => onUpdateOrderStatus(o.id, e.target.value as OrderStatus)}
+                        className="rounded-lg border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-2.5 py-1.5 text-xs font-semibold"
+                      >
+                        {(['Pending', 'Approved', 'Dispatched', 'Delivered', 'Billed', 'Payment Due'] as OrderStatus[]).map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'products' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-xl">Product Catalogue &amp; Tiered Rates</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowProductModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4225CE] text-white text-xs font-semibold hover:bg-[#17076E]"
+                >
+                  <Plus className="w-4 h-4" /> Add New SKU
+                </button>
+              </div>
+              <div className="rounded-2xl border border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#C8C4D3] dark:border-[#35343A] text-xs uppercase text-[#474552] dark:text-[#C8C4D3]">
+                      <th className="p-3">SKU</th>
+                      <th className="p-3">Product</th>
+                      <th className="p-3 text-right">MRP</th>
+                      <th className="p-3 text-right">C&amp;F</th>
+                      <th className="p-3 text-right">SS</th>
+                      <th className="p-3 text-right">Dist</th>
+                      <th className="p-3 text-right">Retail</th>
+                      <th className="p-3 text-right">Stock</th>
+                      <th className="p-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#C8C4D3]/40 dark:divide-[#35343A]">
+                    {products.map((p) => (
+                      <tr key={p.id}>
+                        <td className="p-3 font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{p.skuCode}</td>
+                        <td className="p-3 font-semibold">{p.name}</td>
+                        <td className="p-3 text-right font-mono">₹{p.mrp}</td>
+                        <td className="p-3 text-right font-mono">₹{p.cnfRate.toFixed(2)}</td>
+                        <td className="p-3 text-right font-mono">₹{p.ssRate.toFixed(2)}</td>
+                        <td className="p-3 text-right font-mono">₹{p.distRate.toFixed(2)}</td>
+                        <td className="p-3 text-right font-mono">₹{p.retRate.toFixed(2)}</td>
+                        <td className="p-3 text-right font-mono">{p.stockCases}</td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onDeleteProduct(p.id)}
+                            aria-label="Delete SKU"
+                            className="p-1.5 rounded-lg text-[#BA1A1A] hover:bg-[#FFDAD6] dark:hover:bg-[#93000A]/40"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'team' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {employees.map((e) => (
+                <div key={e.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img src={e.avatar} alt={e.name} className="w-12 h-12 rounded-full object-cover shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{e.code} • {e.role}</p>
+                      <h3 className="font-display font-bold text-base truncate">{e.name}</h3>
+                      <p className="text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{e.zone} • Att: {e.attendanceDays}/{e.totalDays}</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-display font-bold text-base text-[#15803D] dark:text-[#86EFAC] tabular-nums">₹{e.totalSales.toLocaleString('en-IN')}</p>
+                    <p className="text-[11px] text-[#474552] dark:text-[#C8C4D3]">Target ₹{(e.monthlyTarget / 100000).toFixed(1)}L</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'partners' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {partners.map((pt) => (
+                <div key={pt.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E4DFFF] text-[#160066] dark:bg-[#4022CD]/40 dark:text-[#E4DFFF]">
+                      {pt.tier} • {pt.code}
+                    </span>
+                    <span className="font-mono text-xs text-[#474552] dark:text-[#C8C4D3]">{pt.phone}</span>
+                  </div>
+                  <h3 className="font-display font-bold text-base">{pt.name}</h3>
+                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{pt.zone} • {pt.address}</p>
+                  <div className="pt-2 border-t border-[#C8C4D3]/50 dark:border-[#35343A] flex items-center justify-between text-xs">
+                    <span>Stock: Spices {pt.stockCases.spices} • Premix {pt.stockCases.premix} • Noodles {pt.stockCases.noodles} • Pickles {pt.stockCases.pickles}</span>
+                    <span className="font-mono font-bold text-[#EA580C]">Due ₹{pt.outstandingDue.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'approvals' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="flex flex-col gap-3">
+                <h2 className="font-display font-bold text-lg">Leave Requests</h2>
+                {leaves.map((l) => (
+                  <div key={l.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{l.code} • {l.dates}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${l.status === 'Approved' ? 'bg-[#DCFCE7] text-[#14532D]' : l.status === 'Rejected' ? 'bg-[#FFDAD6] text-[#93000A]' : 'bg-[#FEF3C7] text-[#78350F]'}`}>{l.status}</span>
+                    </div>
+                    <h3 className="font-bold text-sm">{l.employeeName} ({l.role} • {l.zone})</h3>
+                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{l.leaveType}: {l.reason}</p>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button type="button" onClick={() => onLeaveDecision(l.id, 'Rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Reject</button>
+                      <button type="button" onClick={() => onLeaveDecision(l.id, 'Approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Approve</button>
+                    </div>
+                  </div>
+                ))}
+
+                <h2 className="font-display font-bold text-lg mt-4">TA / DA Expense Claims</h2>
+                {tadas.map((t) => (
+                  <div key={t.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{t.claimNo} • {t.distanceKm} km</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${t.status === 'Approved' ? 'bg-[#DCFCE7] text-[#14532D]' : t.status === 'Rejected' ? 'bg-[#FFDAD6] text-[#93000A]' : 'bg-[#FEF3C7] text-[#78350F]'}`}>{t.status}</span>
+                    </div>
+                    <h3 className="font-bold text-sm">{t.employeeName} ({t.role}) — {t.route}</h3>
+                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">TA ₹{t.taAmount} + DA ₹{t.daAmount} = <strong>₹{t.totalAmount}</strong></p>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button type="button" onClick={() => onTadaDecision(t.id, 'Rejected')} className="px-3 py-1.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-xs font-semibold">Reject</button>
+                      <button type="button" onClick={() => onTadaDecision(t.id, 'Approved')} className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">Approve ₹{t.totalAmount}</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <h2 className="font-display font-bold text-lg">Daily Sales Reports (DSR &amp; GPS Proof)</h2>
+                {dsrs.map((d) => (
+                  <div key={d.id} className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs text-[#543EDF] dark:text-[#C6BFFF]">{d.dsrNo} • Reported to {d.reportedTo}</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#14532D] text-xs font-semibold">{d.gpsVerified ? 'GPS + Photo Verified' : 'Unverified'}</span>
+                    </div>
+                    <h3 className="font-bold text-sm">{d.employeeName} ({d.role} • {d.beat})</h3>
+                    <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">{d.outletsVisited} Outlets Visited • {d.billsRaised} Bills via {d.distributorName}</p>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#C8C4D3]/50 dark:border-[#35343A]">
+                      <span className="font-display font-bold text-base">₹{d.totalValue.toLocaleString('en-IN')}</span>
+                      <span className="text-xs text-[#EA580C] font-semibold">Verified {d.verifiedAt}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'firebase' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 flex flex-col gap-4">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-[#4225CE]" />
+                  <h2 className="font-display font-bold text-lg">Firebase Auth User Roles</h2>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  {userRoles.map((u) => (
+                    <div key={u.uid} className="rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] p-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm truncate">{u.displayName}</p>
+                        <p className="font-mono text-xs text-[#474552] dark:text-[#C8C4D3] truncate">{u.email}</p>
+                      </div>
+                      <select
+                        value={u.role}
+                        onChange={(e) => onUpdateUserRole(u.uid, e.target.value as UserRoleItem['role'])}
+                        className="rounded-lg border border-[#C8C4D3] dark:border-[#474552] bg-white dark:bg-[#1C1B21] px-2.5 py-1 text-xs font-semibold"
+                      >
+                        <option value="admin">admin</option>
+                        <option value="zsm">zsm</option>
+                        <option value="asm">asm</option>
+                        <option value="so">so</option>
+                        <option value="sr">sr</option>
+                        <option value="partner">partner</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display font-bold text-lg">Firebase Web Config &amp; Firestore Seed</h2>
+                  <button type="button" onClick={() => setShowCfgPanel(!showCfgPanel)} className="text-xs font-semibold text-[#543EDF]">
+                    {showCfgPanel ? 'Hide JSON' : 'Edit Config'}
+                  </button>
+                </div>
+                <textarea
+                  rows={7}
+                  value={cfgText}
+                  onChange={(e) => setCfgText(e.target.value)}
+                  placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+                  className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-3 font-mono text-xs"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={handleSaveConfig} className="px-4 py-2 rounded-xl bg-[#4225CE] text-white text-xs font-semibold">
+                    Save &amp; Reconnect
+                  </button>
+                  <button type="button" onClick={handleSeedFirestore} className="px-4 py-2 rounded-xl bg-[#15803D] text-white text-xs font-semibold">
+                    Seed 21 SKUs + Team + Orders to Firestore
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Create Order Modal */}
+      {showOrderModal && (
+        <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateOrderSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-lg">Create Tiered Sales Order</h3>
+              <button type="button" onClick={() => setShowOrderModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Price Tier</label>
+              <select value={ordTier} onChange={(e) => setOrdTier(e.target.value as PriceTier)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                <option value="CNF">C&amp;F Agency Rate</option>
+                <option value="SS">Super Stockiest Rate</option>
+                <option value="DIST">Distributor Rate</option>
+                <option value="RET">Retailer Rate</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Buyer / Party Name</label>
+              <input type="text" required value={ordParty} onChange={(e) => setOrdParty(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Product SKU</label>
+              <select value={ordSkuId} onChange={(e) => setOrdSkuId(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Quantity (Boxes)</label>
+                <input type="number" min={1} value={ordQty} onChange={(e) => setOrdQty(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Payment Mode</label>
+                <select value={ordPay} onChange={(e) => setOrdPay(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                  <option>NEFT / UPI</option>
+                  <option>15-Day Credit</option>
+                  <option>Cash on Delivery</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">Save Order</button>
+          </form>
+        </div>
+      )}
+
+      {/* Add SKU Modal */}
+      {showProductModal && (
+        <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <form onSubmit={handleAddProductSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 flex flex-col gap-3.5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-lg">Add New Product SKU</h3>
+              <button type="button" onClick={() => setShowProductModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <input type="text" required placeholder="SKU Code (e.g. YF-SP-115)" value={prodSku} onChange={(e) => setProdSku(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+            <input type="text" required placeholder="Product Name & Pack Size" value={prodName} onChange={(e) => setProdName(e.target.value)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+            <div className="grid grid-cols-2 gap-3">
+              <select value={prodCat} onChange={(e) => setProdCat(e.target.value as ProductCategory)} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm">
+                <option value="Spices">Spices</option>
+                <option value="Premix">Premix</option>
+                <option value="Pickles">Pickles</option>
+                <option value="Noodles">Noodles</option>
+              </select>
+              <input type="number" required placeholder="GST %" value={prodGst} onChange={(e) => setProdGst(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input type="number" required placeholder="MRP" value={prodMrp} onChange={(e) => setProdMrp(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              <input type="number" required placeholder="Dist Rate" value={prodDist} onChange={(e) => setProdDist(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+              <input type="number" required placeholder="Stock Cases" value={prodStock} onChange={(e) => setProdStock(Number(e.target.value))} className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] p-2.5 text-sm" />
+            </div>
+            <button type="submit" className="w-full py-3 rounded-xl bg-[#4225CE] text-white font-semibold text-sm">Save SKU</button>
+          </form>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#050032] text-white text-xs font-semibold shadow-xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};
