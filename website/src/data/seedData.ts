@@ -1,7 +1,12 @@
 export type ProductCategory = 'Spices' | 'Premix' | 'Pickles' | 'Noodles';
 export type PriceTier = 'CNF' | 'SS' | 'DIST' | 'RET';
 export type StaffRole = 'ZSM' | 'ASM' | 'SO' | 'SR';
-export type StaffLifecycleStatus = 'Active' | 'Non-Active' | 'Removed' | 'Terminated';
+export type StaffLifecycleStatus =
+  | 'Pending Approval'
+  | 'Active'
+  | 'Non-Active'
+  | 'Removed'
+  | 'Terminated';
 export type OrderStatus = 'Pending' | 'Approved' | 'Dispatched' | 'Delivered' | 'Billed' | 'Payment Due';
 
 export interface ProductItem {
@@ -31,6 +36,11 @@ export interface EmployeeItem {
   role: StaffRole;
   status: StaffLifecycleStatus;
   managerCode?: string;
+  reportingToName?: string;
+  appointedBy?: string;
+  dateOfJoining?: string;
+  headQuarter?: string;
+  seniorRemarks?: string;
   zone: string;
   mobile: string;
   email: string;
@@ -155,6 +165,9 @@ export interface DsrSoldProductLine {
 export interface DsrReportItem {
   id: string;
   dsrNo: string;
+  dsrDate?: string;
+  dsrDay?: string;
+  dsrTime?: string;
   employeeName: string;
   role: StaffRole;
   beat: string;
@@ -162,6 +175,23 @@ export interface DsrReportItem {
   ownerName?: string;
   contactNumber?: string;
   billNumber?: string;
+  totalInvoicesForParty?: number;
+  sellerTier?: PriceTier;
+  purchasedFromFirm?: string;
+  remarkFlag?: 'Green' | 'Yellow' | 'Red';
+  remarksText?: string;
+  storeSelfieUrl?: string;
+  storeEntries?: Array<{
+    shopName: string;
+    ownerName: string;
+    contactNumber: string;
+    billNumber: string;
+    totalInvoicesForParty: number;
+    purchasedFromFirm: string;
+    outstandingAmount: number;
+    remarkFlag: 'Green' | 'Yellow' | 'Red';
+    remarksText: string;
+  }>;
   outstandingAmount?: number;
   soldProducts?: DsrSoldProductLine[];
   outletsVisited: number;
@@ -1174,6 +1204,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     name: 'Rajesh Kulkarni',
     role: 'ZSM',
     status: 'Active',
+    reportingToName: 'Master Admin (National Sales Head)',
+    appointedBy: 'Director / Managing Partner',
+    dateOfJoining: '2023-04-10',
+    headQuarter: 'Satara HQ',
+    seniorRemarks: 'Consistent Zonal leader; strong C&F network expansion in Satara & Pune.',
     zone: 'Western Maharashtra Zone',
     mobile: '+91 98220 11223',
     email: 'rajesh.k@yummybazar.in',
@@ -1197,6 +1232,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     name: 'Mahesh Deshmukh',
     role: 'ZSM',
     status: 'Active',
+    reportingToName: 'Master Admin (National Sales Head)',
+    appointedBy: 'Director / Managing Partner',
+    dateOfJoining: '2023-07-15',
+    headQuarter: 'Nagpur HQ',
+    seniorRemarks: 'Expanding Vidarbha C&F & SS secondary billing.',
     zone: 'Vidarbha & Marathwada Zone',
     mobile: '+91 98230 77889',
     email: 'mahesh.d@yummybazar.in',
@@ -1221,6 +1261,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     role: 'ASM',
     status: 'Active',
     managerCode: 'YF-ZSM-01',
+    reportingToName: 'Rajesh Kulkarni (ZSM)',
+    appointedBy: 'Rajesh Kulkarni',
+    dateOfJoining: '2024-02-01',
+    headQuarter: 'Pune HQ',
+    seniorRemarks: 'On track for 95% Premix & Spices quota.',
     zone: 'Pune & Satara Area',
     mobile: '+91 98901 33445',
     email: 'priya.s@yummybazar.in',
@@ -1245,6 +1290,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     role: 'ASM',
     status: 'Active',
     managerCode: 'YF-ZSM-01',
+    reportingToName: 'Rajesh Kulkarni (ZSM)',
+    appointedBy: 'Rajesh Kulkarni',
+    dateOfJoining: '2024-05-12',
+    headQuarter: 'Kolhapur HQ',
+    seniorRemarks: 'Focus on Kolhapur & Sangli SS distributor coverage.',
     zone: 'Kolhapur & Sangli Area',
     mobile: '+91 97654 22110',
     email: 'suresh.p@yummybazar.in',
@@ -1269,6 +1319,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     role: 'SO',
     status: 'Active',
     managerCode: 'YF-ASM-04',
+    reportingToName: 'Priya Sharma (ASM)',
+    appointedBy: 'Rajesh Kulkarni',
+    dateOfJoining: '2024-09-18',
+    headQuarter: 'Satara City HQ',
+    seniorRemarks: 'Strong distributor collection discipline.',
     zone: 'Satara District',
     mobile: '+91 98500 12345',
     email: 'amit.p@yummybazar.in',
@@ -1293,6 +1348,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     role: 'SR',
     status: 'Active',
     managerCode: 'YF-SO-12',
+    reportingToName: 'Amit Patil (SO)',
+    appointedBy: 'Priya Sharma',
+    dateOfJoining: '2025-01-20',
+    headQuarter: 'Wai HQ',
+    seniorRemarks: 'Follow up on Shree Ganesh Kirana overdue invoice.',
     zone: 'Wai & Panchgani Beat',
     mobile: '+91 97650 88991',
     email: 'rohan.j@yummybazar.in',
@@ -1317,6 +1377,11 @@ export const INITIAL_EMPLOYEES: EmployeeItem[] = [
     role: 'SR',
     status: 'Active',
     managerCode: 'YF-ASM-05',
+    reportingToName: 'Suresh Pawar (ASM)',
+    appointedBy: 'Suresh Pawar',
+    dateOfJoining: '2025-03-04',
+    headQuarter: 'Kolhapur City HQ',
+    seniorRemarks: 'Good noodle & premix shelf visibility across 15 outlets.',
     zone: 'Kolhapur City Beat',
     mobile: '+91 98229 77665',
     email: 'sneha.d@yummybazar.in',

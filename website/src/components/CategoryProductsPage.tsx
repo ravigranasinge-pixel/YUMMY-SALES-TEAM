@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Search, ShoppingCart, Package, FileDown } from 'lucide-react';
+import { ArrowLeft, Search, ShoppingCart, Package, FileDown, Lock } from 'lucide-react';
 import type { PriceTier, ProductCategory, ProductItem } from '../data/seedData';
 import { downloadAdminSyncedPriceListPdf, getTierLabel, getTierRate } from '../lib/exports';
 
 interface CategoryProductsPageProps {
   products: ProductItem[];
   initialCategory: ProductCategory | 'ALL';
+  isFullUnlocked: boolean;
+  onRequestDoubleLogin: (actionTitle: string, onSuccess: () => void) => void;
   onBackHome: () => void;
   onOpenOrderForm: () => void;
   onOpenCatalogue: () => void;
@@ -42,6 +44,8 @@ const CAT_LABELS: Record<ProductCategory | 'ALL', { title: string; subtitle: str
 export function CategoryProductsPage({
   products,
   initialCategory,
+  isFullUnlocked,
+  onRequestDoubleLogin,
   onBackHome,
   onOpenOrderForm,
   onOpenCatalogue,
@@ -86,19 +90,33 @@ export function CategoryProductsPage({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => downloadAdminSyncedPriceListPdf(filtered, selectedTier)}
+              onClick={() =>
+                isFullUnlocked
+                  ? downloadAdminSyncedPriceListPdf(filtered, selectedTier)
+                  : onRequestDoubleLogin('Download PDF Price List', () =>
+                      downloadAdminSyncedPriceListPdf(filtered, selectedTier),
+                    )
+              }
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <FileDown className="w-3.5 h-3.5 text-amber-600" /> PDF Price List
+              {isFullUnlocked ? <FileDown className="w-3.5 h-3.5 text-amber-600" /> : <Lock className="w-3.5 h-3.5 text-amber-600" />} PDF Price List
             </button>
             <button
-              onClick={onOpenCatalogue}
+              onClick={() =>
+                isFullUnlocked
+                  ? onOpenCatalogue()
+                  : onRequestDoubleLogin('Brochure & Visual Catalogue', onOpenCatalogue)
+              }
               className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
             >
               Visual Catalogue
             </button>
             <button
-              onClick={onOpenOrderForm}
+              onClick={() =>
+                isFullUnlocked
+                  ? onOpenOrderForm()
+                  : onRequestDoubleLogin('Dedicated GST Order Form', onOpenOrderForm)
+              }
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700"
             >
               <ShoppingCart className="w-3.5 h-3.5" /> Order Form
@@ -197,26 +215,42 @@ export function CategoryProductsPage({
                       <span className="text-slate-500">MRP / Box:</span>
                       <span className="font-bold">₹{p.mrp.toLocaleString('en-IN')}</span>
                     </div>
-                    <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between items-center">
-                      <span className="font-extrabold text-amber-700 dark:text-amber-400">
-                        {getTierLabel(selectedTier)} / Pc:
-                      </span>
-                      <span className="font-black text-emerald-700 dark:text-emerald-400">
-                        ₹{pieceRate.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="font-extrabold text-amber-700 dark:text-amber-400">
-                        {getTierLabel(selectedTier)} / Box:
-                      </span>
-                      <span className="font-black text-sm text-indigo-700 dark:text-indigo-300">
-                        ₹{boxRate.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                      </span>
-                    </div>
+                    {isFullUnlocked ? (
+                      <>
+                        <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between items-center">
+                          <span className="font-extrabold text-amber-700 dark:text-amber-400">
+                            {getTierLabel(selectedTier)} / Pc:
+                          </span>
+                          <span className="font-black text-emerald-700 dark:text-emerald-400">
+                            ₹{pieceRate.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="font-extrabold text-amber-700 dark:text-amber-400">
+                            {getTierLabel(selectedTier)} / Box:
+                          </span>
+                          <span className="font-black text-sm text-indigo-700 dark:text-indigo-300">
+                            ₹{boxRate.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onRequestDoubleLogin('View Wholesale Tier Prices', () => {})}
+                        className="w-full mt-1 py-1.5 px-2 rounded-lg bg-amber-100 text-amber-900 font-bold text-[11px] flex items-center justify-center gap-1"
+                      >
+                        <Lock className="w-3 h-3" /> Unlock {getTierLabel(selectedTier)} Rate
+                      </button>
+                    )}
                   </div>
 
                   <button
-                    onClick={onOpenOrderForm}
+                    onClick={() =>
+                      isFullUnlocked
+                        ? onOpenOrderForm()
+                        : onRequestDoubleLogin('Dedicated GST Order Form', onOpenOrderForm)
+                    }
                     className="w-full py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold hover:bg-amber-700 transition"
                   >
                     Book Order for This SKU

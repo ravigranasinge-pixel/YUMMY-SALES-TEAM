@@ -21,6 +21,12 @@ export interface StaffAccount {
   role: StaffRole | 'Partner';
   status: StaffLifecycleStatus;
   managerMobile?: string;
+  reportingToCode?: string;
+  reportingToName?: string;
+  appointedBy?: string;
+  dateOfJoining?: string;
+  headQuarter?: string;
+  monthlyTarget?: number;
   partnerTier?: PriceTier;
   zone: string;
   photoUrl?: string;
@@ -51,13 +57,26 @@ export interface RoutePlanRecord {
   mobile: string;
   role: string;
   date: string;
+  dayName?: string;
   routeName: string;
+  fromLocation?: string;
+  whereLocation?: string;
   startLocation?: string;
   endLocation?: string;
   travelMode: string;
+  ratePerKm?: number;
   estimatedKm: number;
+  estimatedTa?: number;
   coveredKm?: number;
   currentPlace?: string;
+  language?: 'English' | 'Marathi' | 'Kannada' | 'Hindi';
+  partyDetails?: {
+    tier: PriceTier | 'RET';
+    name: string;
+    firm: string;
+    phone: string;
+    address: string;
+  };
   checkpoints?: Array<{ label: string; gpsCoords: string; reachedAt: string }>;
   plannedTasks: string[];
   remarks: string;
@@ -206,8 +225,42 @@ export const DEFAULT_STAFF_ACCOUNTS: StaffAccount[] = [
     role: 'SR',
     status: 'Active',
     managerMobile: '9765422110',
+    reportingToCode: 'YF-ASM-05',
+    reportingToName: 'Suresh Pawar',
+    appointedBy: 'Suresh Pawar',
+    dateOfJoining: '2025-03-04',
+    headQuarter: 'Kolhapur City HQ',
+    monthlyTarget: 180000,
     zone: 'Kolhapur City Beat',
     photoUrl: './images/avatar_sneha.png',
+    createdAt: '2026-12-01T09:00:00Z',
+  },
+  {
+    id: 'partner-sahyadri',
+    mobile: '9822011229',
+    password: '123456',
+    name: 'Sahyadri C&F Agency',
+    email: 'sahyadri.cnf@yummybazar.in',
+    role: 'Partner',
+    partnerTier: 'CNF',
+    status: 'Active',
+    headQuarter: 'Satara MIDC',
+    zone: 'Satara Central Depot',
+    photoUrl: './images/avatar_rajesh.png',
+    createdAt: '2026-12-01T09:00:00Z',
+  },
+  {
+    id: 'partner-deccan',
+    mobile: '9823044556',
+    password: '123456',
+    name: 'Deccan Super Stockiest',
+    email: 'deccan.ss@yummybazar.in',
+    role: 'Partner',
+    partnerTier: 'SS',
+    status: 'Active',
+    headQuarter: 'Pune Market Yard',
+    zone: 'Pune & Pimpri Region',
+    photoUrl: './images/avatar_amit.png',
     createdAt: '2026-12-01T09:00:00Z',
   },
 ];

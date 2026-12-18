@@ -16,7 +16,6 @@ import {
   Check,
   X,
   Download,
-  Flame,
   KeyRound,
   RefreshCw,
   AlertTriangle,
@@ -27,7 +26,6 @@ import {
   Pencil,
   FileDown,
   MessageSquarePlus,
-  Building2,
   ExternalLink,
   ShieldAlert,
 } from 'lucide-react';
@@ -61,9 +59,7 @@ import {
   getSavedFirebaseConfig,
   parseFirebaseConfigInput,
   saveFirebaseConfig,
-  clearFirebaseConfig,
   loginWithFirebase,
-  registerWithFirebase,
   resetPasswordWithFirebase,
   logoutFirebase,
   seedAllFirestoreCollections,
@@ -164,10 +160,8 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   apkUrl,
 }) => {
   const [activeTab, setActiveTab] = useState<BackendTab>('overview');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('Admin');
-  const [password, setPassword] = useState('123456');
-  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -211,7 +205,10 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
   const [showStaffModal, setShowStaffModal] = useState(false);
   const [stName, setStName] = useState('');
   const [stRole, setStRole] = useState<StaffRole>('SR');
-  const [stZone, setStZone] = useState('Satara Beat');
+  const [stZone, setStZone] = useState('');
+  const [stHq, setStHq] = useState('');
+  const [stDoj, setStDoj] = useState(new Date().toISOString().slice(0, 10));
+  const [stAppointedBy, setStAppointedBy] = useState('');
   const [stMobile, setStMobile] = useState('');
   const [stEmail, setStEmail] = useState('');
   const [stManagerCode, setStManagerCode] = useState('YF-ZSM-01');
@@ -237,7 +234,6 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
     const idTrim = email.trim();
 
     if (
-      authMode === 'login' &&
       (idTrim.toLowerCase() === 'admin' || idTrim.toLowerCase() === 'admin@yummybazar.in') &&
       password === '123456'
     ) {
@@ -251,24 +247,19 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
         }
       }
       onMasterAdminLogin();
-      notify('Signed in as Master Admin (Admin / 123456)');
+      notify('Signed in to Admin Backend');
       return;
     }
 
     if (!firebaseConfigured) {
-      setAuthError('Invalid Master Admin credentials. Use Username "Admin" (or "admin@yummybazar.in") and Password "123456", or connect Firebase on the right.');
+      setAuthError('Invalid Administrator credentials. Please verify username and password.');
       return;
     }
 
     setAuthBusy(true);
     try {
-      if (authMode === 'login') {
-        await loginWithFirebase(idTrim, password);
-        notify('Signed in with Firebase Authentication');
-      } else {
-        await registerWithFirebase(idTrim, password, displayName.trim() || 'Team Member');
-        notify('Account created & signed in via Firebase Auth');
-      }
+      await loginWithFirebase(idTrim, password);
+      notify('Signed in with Firebase Authentication');
     } catch (err) {
       setAuthError(formatFirebaseError(err));
     } finally {
@@ -428,170 +419,78 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
     return (
       <div className="min-h-screen bg-[#F8F7FC] dark:bg-[#131319] text-[#1C1B21] dark:text-[#E5E1E9] flex flex-col">
         <header className="border-b border-[#C8C4D3] dark:border-[#35343A] bg-white dark:bg-[#1C1B21] px-4 sm:px-6 h-16 flex items-center justify-between">
-          <button type="button" onClick={onBackToWebsite} className="inline-flex items-center gap-2 text-sm font-semibold text-[#17076E] dark:text-[#C4C0FF]">
+          <button
+            type="button"
+            onClick={onBackToWebsite}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-slate-800 text-amber-900 dark:text-amber-300 text-xs font-extrabold hover:bg-amber-200"
+          >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Website</span>
+            <span>Home / Back</span>
           </button>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onOpenStaffPortal} className="px-3 py-1.5 rounded-lg bg-[#4225CE] text-white text-xs font-semibold">
-              Sales Staff Login
-            </button>
-            <button type="button" onClick={onToggleTheme} className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center">
-              {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-9 h-9 rounded-lg border border-[#C8C4D3] dark:border-[#474552] flex items-center justify-center"
+          >
+            {dark ? <Sun className="w-4 h-4 text-[#FFB599]" /> : <Moon className="w-4 h-4 text-[#17076E]" />}
+          </button>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 sm:p-8 shadow-lg flex flex-col gap-5">
-              <div className="flex items-center gap-3">
-                <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-xl border border-[#C8C4D3] bg-white object-cover" />
-                <div>
-                  <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Admin Backend Panel</h1>
-                  <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Master Admin &amp; Firebase Control Center</p>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#E4DFFF]/60 dark:bg-[#4022CD]/25 border border-[#543EDF]/30 px-4 py-3 text-xs">
-                <p className="font-semibold text-[#160066] dark:text-[#E4DFFF]">Master Admin Credentials:</p>
-                <p className="font-mono mt-0.5">
-                  Username: <strong>Admin</strong> (or <strong>admin@yummybazar.in</strong>) &nbsp;|&nbsp; Password: <strong>123456</strong>
-                </p>
-              </div>
-
-              <div className="flex gap-2 p-1 rounded-xl bg-[#F6F2FB] dark:bg-[#25242C] border border-[#C8C4D3]/60 dark:border-[#35343A]">
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('login')}
-                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    authMode === 'login' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
-                  }`}
-                >
-                  Admin Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('register')}
-                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    authMode === 'register' ? 'bg-[#17076E] text-white' : 'text-[#474552] dark:text-[#C8C4D3]'
-                  }`}
-                >
-                  Create Firebase Account
-                </button>
-              </div>
-
-              {authError && (
-                <div className="rounded-xl bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB] px-4 py-3 text-xs font-medium">
-                  {authError}
-                </div>
-              )}
-
-              <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4">
-                {authMode === 'register' && (
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Full Name</label>
-                    <input
-                      type="text"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="e.g., Vikram Deshmukh"
-                      className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                )}
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Username or Email Address</label>
-                  <input
-                    type="text"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold">Password</label>
-                    {authMode === 'login' && firebaseConfigured && (
-                      <button type="button" onClick={handleResetPassword} className="text-[11px] font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline">
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password (123456)"
-                    className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={authBusy}
-                  className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm hover:bg-[#9A3412] disabled:opacity-50 transition-colors"
-                >
-                  {authBusy
-                    ? 'Authenticating...'
-                    : authMode === 'login'
-                    ? 'Sign In to Admin Panel'
-                    : 'Register Firebase Account'}
-                </button>
-              </form>
-
-              <div className="pt-3 border-t border-[#C8C4D3]/60 dark:border-[#35343A] flex items-center justify-between text-xs">
-                <span className="text-[#474552] dark:text-[#C8C4D3]">Are you a field sales member?</span>
-                <button type="button" onClick={onOpenStaffPortal} className="font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline">
-                  Go to Staff Mobile Login →
-                </button>
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] dark:border-[#35343A] p-6 sm:p-8 shadow-xl flex flex-col gap-5">
+            <div className="flex items-center gap-3">
+              <img src="./images/logo.png" alt="YUMMY FOODS" className="w-12 h-12 rounded-full border border-amber-400 bg-white object-cover" />
+              <div>
+                <h1 className="font-display font-bold text-2xl text-[#17076E] dark:text-[#C4C0FF]">Admin Backend Login</h1>
+                <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">Authorized Administrator Access Only</p>
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-2xl bg-[#17076E] text-white p-6 shadow-lg flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FFB599]">
-                  <Flame className="w-4 h-4 text-[#EA580C]" /> Optional Cloud Sync
-                </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${firebaseConfigured ? 'bg-[#15803D] text-white' : 'bg-white/15 text-[#E3DFFF]'}`}>
-                  {existingCfg ? existingCfg.projectId : 'Ready Local Mode'}
-                </span>
+            {authError && (
+              <div className="rounded-xl bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB] px-4 py-3 text-xs font-medium">
+                {authError}
               </div>
-              <p className="text-xs text-[#E3DFFF] leading-relaxed">
-                Admin login works immediately on the left. To sync data across different phones &amp; computers via Cloud Firestore, paste your Firebase Web Config below anytime.
-              </p>
-              <textarea
-                rows={8}
-                value={cfgText}
-                onChange={(e) => setCfgText(e.target.value)}
-                placeholder={'{\n  "apiKey": "AIza...",\n  "authDomain": "your-app.firebaseapp.com",\n  "projectId": "your-app",\n  "storageBucket": "your-app.appspot.com",\n  "messagingSenderId": "...",\n  "appId": "..."\n}'}
-                className="w-full rounded-xl bg-[#050032] border border-white/20 p-3 font-mono text-xs text-[#E3DFFF] placeholder:text-white/35"
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveConfig}
-                  className="flex-1 py-2.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#c2410c] transition-colors"
-                >
-                  Save &amp; Connect Firebase
-                </button>
-                {firebaseConfigured && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await clearFirebaseConfig();
-                      setCfgText('');
-                      notify('Cleared Firebase config');
-                    }}
-                    className="px-3 py-2.5 rounded-xl bg-white/10 text-xs font-semibold hover:bg-white/20"
-                  >
-                    Clear
-                  </button>
-                )}
+            )}
+
+            <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Admin Username or Email</label>
+                <input
+                  type="text"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter admin username or email"
+                  className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm outline-none"
+                />
               </div>
-            </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold">Password</label>
+                  {firebaseConfigured && (
+                    <button type="button" onClick={handleResetPassword} className="text-[11px] font-semibold text-[#4225CE] dark:text-[#C6BFFF] hover:underline">
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full rounded-xl border border-[#C8C4D3] dark:border-[#474552] bg-[#F6F2FB] dark:bg-[#25242C] px-3.5 py-2.5 text-sm outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm hover:bg-[#9A3412] disabled:opacity-50 transition-colors"
+              >
+                {authBusy ? 'Authenticating...' : 'Sign In to Admin Panel'}
+              </button>
+            </form>
           </div>
         </main>
       </div>
@@ -697,11 +596,20 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-30 h-16 border-b border-[#C8C4D3] dark:border-[#35343A] bg-white/90 dark:bg-[#1C1B21]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display font-bold text-lg capitalize">{navItems.find((n) => n.id === activeTab)?.label}</h1>
-            <p className="text-xs text-[#474552] dark:text-[#C8C4D3]">
-              {isFirebaseLive ? `Synced with Firestore (${existingCfg?.projectId})` : 'All team attendance, approvals, orders & emails live in backend'}
-            </p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBackToWebsite}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-slate-800 text-amber-900 dark:text-amber-300 text-xs font-extrabold hover:bg-amber-200"
+            >
+              <ArrowLeft className="w-4 h-4" /> Home / Back
+            </button>
+            <div>
+              <h1 className="font-display font-bold text-lg capitalize leading-tight">{navItems.find((n) => n.id === activeTab)?.label}</h1>
+              <p className="text-xs text-[#474552] dark:text-[#C8C4D3] hidden sm:block">
+                {isFirebaseLive ? `Synced with Firestore (${existingCfg?.projectId})` : 'All team attendance, approvals, orders & emails live in backend'}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {isFirebaseLive && (
@@ -1155,6 +1063,45 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                   <Plus className="w-4 h-4" /> Create New Staff Member
                 </button>
               </div>
+
+              {/* Pending Staff Activation Approvals */}
+              {employees.some((e) => e.status === 'Pending Approval') && (
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 p-4 space-y-3">
+                  <p className="text-xs font-extrabold uppercase text-amber-900 dark:text-amber-200">
+                    New Staff Logins Pending Admin / Senior Activation ({employees.filter((e) => e.status === 'Pending Approval').length})
+                  </p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    {employees
+                      .filter((e) => e.status === 'Pending Approval')
+                      .map((pe) => (
+                        <div key={pe.id} className="rounded-xl bg-white dark:bg-slate-900 border border-amber-200 p-3 flex items-center justify-between gap-3 text-xs">
+                          <div>
+                            <p className="font-extrabold text-sm">{pe.name} ({pe.role})</p>
+                            <p className="text-slate-500">HQ: {pe.headQuarter || pe.zone} • Joined: {pe.dateOfJoining}</p>
+                            <p className="text-slate-500">Reports to: {pe.reportingToName || pe.managerCode} • Appt By: {pe.appointedBy || '-'}</p>
+                            <p className="font-mono text-indigo-700">{pe.mobile} • {pe.email} • Target ₹{pe.monthlyTarget.toLocaleString('en-IN')}</p>
+                          </div>
+                          <div className="flex flex-col gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => safeAction(() => onUpdateStaffLifecycle(pe.mobile, 'Active'), `${pe.name} Activated!`)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
+                            >
+                              Approve &amp; Activate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => safeAction(() => onDeleteStaffMember(pe.mobile), `Rejected ${pe.name}`)}
+                              className="px-3 py-1 rounded-lg bg-red-100 text-red-700 font-bold"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
 
               {/* Staff Photos + Names Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -1740,9 +1687,13 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     role: stRole,
                     status: 'Active',
                     managerCode: stRole === 'ZSM' ? undefined : stManagerCode,
+                    reportingToName: employees.find((m) => m.code === stManagerCode)?.name || 'Master Admin',
+                    appointedBy: stAppointedBy.trim() || 'Master Admin',
+                    dateOfJoining: stDoj,
+                    headQuarter: stHq.trim(),
                     zone: stZone.trim(),
                     mobile: cleanMob,
-                    email: stEmail.trim() || `${cleanMob}@yummybazar.in`,
+                    email: stEmail.trim(),
                     homeAddress: stZone.trim(),
                     healthStatus: 'Fit • Verified',
                     attendanceDays: 0,
@@ -1758,40 +1709,59 @@ export const AdminBackendPanel: React.FC<AdminBackendPanelProps> = ({
                     avatar: './images/avatar_rohan.png',
                     password: stPass || '123456',
                   }),
-                `Created staff member ${stName}!`,
+                `Created & activated ${stName}!`,
               );
               setShowStaffModal(false);
               setStName('');
               setStMobile('');
+              setStEmail('');
+              setStZone('');
+              setStHq('');
+              setStAppointedBy('');
             }}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] p-6 flex flex-col gap-3 shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1B21] border border-[#C8C4D3] p-6 flex flex-col gap-3 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-lg">Create Sales Staff Member</h3>
+              <h3 className="font-display font-bold text-lg">Add Sales Employee (All Fields Compulsory)</h3>
               <button type="button" onClick={() => setShowStaffModal(false)}><X className="w-5 h-5" /></button>
             </div>
-            <input type="text" required placeholder="Full Name" value={stName} onChange={(e) => setStName(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
+            <div><label className="text-[11px] font-bold">Full Name *</label><input type="text" required placeholder="Full Name" value={stName} onChange={(e) => setStName(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
             <div className="grid grid-cols-2 gap-2">
-              <select value={stRole} onChange={(e) => setStRole(e.target.value as StaffRole)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]">
-                <option value="ZSM">ZSM</option>
-                <option value="ASM">ASM</option>
-                <option value="SO">SO</option>
-                <option value="SR">SR</option>
-              </select>
-              <select value={stManagerCode} onChange={(e) => setStManagerCode(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]">
-                {employees.map((em) => (
-                  <option key={em.id} value={em.code}>Reports to: {em.name} ({em.role})</option>
-                ))}
-              </select>
+              <div>
+                <label className="text-[11px] font-bold">Designation *</label>
+                <select required value={stRole} onChange={(e) => setStRole(e.target.value as StaffRole)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]">
+                  <option value="ZSM">ZSM</option>
+                  <option value="ASM">ASM</option>
+                  <option value="SO">SO</option>
+                  <option value="SR">SR</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold">Reporting To *</label>
+                <select required value={stManagerCode} onChange={(e) => setStManagerCode(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]">
+                  {employees.map((em) => (
+                    <option key={em.id} value={em.code}>{em.name} ({em.role})</option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <input type="tel" required placeholder="10-Digit Mobile Number" value={stMobile} onChange={(e) => setStMobile(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
-            <input type="email" placeholder="Email Address" value={stEmail} onChange={(e) => setStEmail(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
             <div className="grid grid-cols-2 gap-2">
-              <input type="text" required placeholder="Zone / Beat" value={stZone} onChange={(e) => setStZone(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
-              <input type="number" required placeholder="Monthly Target ₹" value={stTarget} onChange={(e) => setStTarget(Number(e.target.value))} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
+              <div><label className="text-[11px] font-bold">10-Digit Mobile *</label><input type="tel" required placeholder="Mobile Number" value={stMobile} onChange={(e) => setStMobile(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+              <div><label className="text-[11px] font-bold">Email ID *</label><input type="email" required placeholder="Email Address" value={stEmail} onChange={(e) => setStEmail(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
             </div>
-            <input type="text" required placeholder="Login Password" value={stPass} onChange={(e) => setStPass(e.target.value)} className="rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" />
-            <button type="submit" className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">Save &amp; Add to Hierarchy</button>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-[11px] font-bold">Working Area *</label><input type="text" required placeholder="District / Beat" value={stZone} onChange={(e) => setStZone(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+              <div><label className="text-[11px] font-bold">Head Quarter (HQ) *</label><input type="text" required placeholder="HQ City" value={stHq} onChange={(e) => setStHq(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-[11px] font-bold">Date of Joining *</label><input type="date" required value={stDoj} onChange={(e) => setStDoj(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+              <div><label className="text-[11px] font-bold">Appointed By *</label><input type="text" required placeholder="Senior Name" value={stAppointedBy} onChange={(e) => setStAppointedBy(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-[11px] font-bold">Monthly Target (₹) *</label><input type="number" min={1} required value={stTarget} onChange={(e) => setStTarget(Number(e.target.value))} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+              <div><label className="text-[11px] font-bold">Login Password *</label><input type="text" required value={stPass} onChange={(e) => setStPass(e.target.value)} className="w-full rounded-xl border p-2.5 text-sm bg-[#F6F2FB] dark:bg-[#25242C]" /></div>
+            </div>
+            <button type="submit" className="w-full py-3 rounded-xl bg-[#EA580C] text-white font-semibold text-sm">Save &amp; Activate Sales Employee</button>
           </form>
         </div>
       )}

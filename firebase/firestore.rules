@@ -88,9 +88,15 @@ service cloud.firestore {
     //   - employeeCode: string (optional, 1..32 chars, immutable for self-update)
     //   - name: string (required, 1..100 chars)
     //   - role: string (required, 'admin' | 'zsm' | 'asm' | 'so' | 'sr' | 'ZSM' | 'ASM' | 'SO' | 'SR', immutable for self-update)
-    //   - status: string (optional, 'Active' | 'Non-Active' | 'Removed' | 'Terminated', immutable for self-update)
+    //   - status: string (optional, 'Pending Approval' | 'Active' | 'Non-Active' | 'Removed' | 'Terminated', immutable for self-update)
     //   - active: bool (optional, immutable for self-update)
     //   - managerCode: string (optional, <= 40 chars, immutable for self-update)
+    //   - reportingToCode: string (optional, <= 40 chars, immutable for self-update)
+    //   - reportingToName: string (optional, <= 100 chars, immutable for self-update)
+    //   - appointedBy: string (optional, <= 100 chars, immutable for self-update)
+    //   - dateOfJoining: string (optional, <= 40 chars, immutable for self-update)
+    //   - headQuarter: string (optional, <= 100 chars, immutable for self-update)
+    //   - seniorRemarks: string (optional, <= 1000 chars, immutable for self-update)
     //   - zone: string (optional, <= 80 chars, immutable for self-update)
     //   - hq: string (optional, <= 80 chars, immutable for self-update)
     //   - mobile: string (optional, 7..20 chars)
@@ -250,6 +256,9 @@ service cloud.firestore {
     // Fields:
     //   - id: string (optional, 1..80 chars)
     //   - dsrNo: string (optional, 1..40 chars)
+    //   - dsrDate: string (optional, <= 40 chars)
+    //   - dsrDay: string (optional, <= 30 chars)
+    //   - dsrTime: string (optional, <= 30 chars)
     //   - employeeCode: string (optional, 1..32 chars)
     //   - employeeName: string (optional, 1..100 chars)
     //   - repName: string (optional, 1..100 chars)
@@ -259,6 +268,13 @@ service cloud.firestore {
     //   - ownerName: string (optional, <= 120 chars)
     //   - contactNumber: string (optional, <= 30 chars)
     //   - billNumber: string (optional, <= 60 chars)
+    //   - totalInvoicesForParty: number (optional, >= 0 && <= 1000000)
+    //   - sellerTier: string (optional, <= 20 chars)
+    //   - purchasedFromFirm: string (optional, <= 150 chars)
+    //   - remarkFlag: string (optional, 'Red' | 'Yellow' | 'Green')
+    //   - remarksText: string (optional, <= 1000 chars)
+    //   - storeSelfieUrl: string (optional, <= 60000 chars)
+    //   - storeEntries: list (optional, <= 50 items)
     //   - outstandingAmount: number (optional, >= 0 && <= 100000000)
     //   - soldProducts: list (optional, <= 100 items)
     //   - createdByMobile: string (optional, <= 20 chars)
@@ -349,9 +365,16 @@ service cloud.firestore {
     //   - mobile: string (optional, <= 24 chars)
     //   - role: string (optional, staff role)
     //   - date: timestamp or string (required, string 4..40 chars)
+    //   - dayName: string (optional, <= 30 chars)
     //   - routeName: string (required, 1..200 chars)
+    //   - fromLocation: string (optional, <= 120 chars)
+    //   - whereLocation: string (optional, <= 120 chars)
     //   - travelMode: string (optional, <= 40 chars)
+    //   - ratePerKm: number (optional, >= 0 && <= 10000)
     //   - estimatedKm: number (optional, >= 0 && <= 10000)
+    //   - estimatedTa: number (optional, >= 0 && <= 500000)
+    //   - language: string (optional, <= 30 chars)
+    //   - partyDetails: map (optional, <= 10 keys)
     //   - plannedTasks: list (optional, <= 30 items)
     //   - remarks: string (optional, <= 1000 chars)
     //   - status: string (required, 'Active' | 'Completed' | 'Draft')
@@ -466,6 +489,17 @@ service cloud.firestore {
 
     function isManager() {
       return isActiveUser() && userDoc().role in ['zsm', 'asm'];
+    }
+
+    function isEmployeeManager() {
+      return isActiveUser() && userDoc().role in ['zsm', 'asm', 'so', 'ZSM', 'ASM', 'SO'];
+    }
+
+    function isSubordinateEmployeeRole(actorRole, targetRole) {
+      return actorRole == 'admin' ||
+        (actorRole in ['zsm', 'ZSM'] && targetRole in ['asm', 'ASM', 'so', 'SO', 'sr', 'SR']) ||
+        (actorRole in ['asm', 'ASM'] && targetRole in ['so', 'SO', 'sr', 'SR']) ||
+        (actorRole in ['so', 'SO'] && targetRole in ['sr', 'SR']);
     }
 
     function isQuestionManager() {
@@ -724,7 +758,9 @@ service cloud.firestore {
       return hasRequiredFields(data, ['name', 'role']) &&
         hasOnlyAllowedFields(data, [
           'id', 'uid', 'code', 'employeeCode', 'name', 'role', 'status', 'active',
-          'managerCode', 'zone', 'hq', 'mobile', 'phone', 'email', 'address', 'homeAddress',
+          'managerCode', 'reportingToCode', 'reportingToName', 'appointedBy',
+          'dateOfJoining', 'headQuarter', 'seniorRemarks',
+          'zone', 'hq', 'mobile', 'phone', 'email', 'address', 'homeAddress',
           'managerUid', 'monthlyTarget', 'pendingTarget', 'totalSales', 'newAppointments',
           'attendanceDays', 'totalDays', 'leaveDays', 'ordersCount', 'visitsCount', 'claimsAmount',
           'emergencyContact', 'bloodGroup', 'healthStatus', 'healthNotes',
@@ -736,9 +772,15 @@ service cloud.firestore {
         isValidOptionalString(data, 'employeeCode', 1, 32) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
         isValidStaffRole(data.role) &&
-        (!('status' in data) || data.status == null || data.status in ['Active', 'Non-Active', 'Removed', 'Terminated']) &&
+        (!('status' in data) || data.status == null || data.status in ['Pending Approval', 'Active', 'Non-Active', 'Removed', 'Terminated']) &&
         isValidOptionalBool(data, 'active') &&
         isValidOptionalString(data, 'managerCode', 0, 40) &&
+        isValidOptionalString(data, 'reportingToCode', 0, 40) &&
+        isValidOptionalString(data, 'reportingToName', 0, 100) &&
+        isValidOptionalString(data, 'appointedBy', 0, 100) &&
+        isValidOptionalString(data, 'dateOfJoining', 0, 40) &&
+        isValidOptionalString(data, 'headQuarter', 0, 100) &&
+        isValidOptionalString(data, 'seniorRemarks', 0, 1000) &&
         isValidOptionalString(data, 'zone', 1, 80) &&
         isValidOptionalString(data, 'hq', 1, 80) &&
         isValidOptionalString(data, 'mobile', 7, 20) &&
@@ -945,8 +987,11 @@ service cloud.firestore {
     function isValidDsrReport(data) {
       return hasRequiredFields(data, ['createdByUid']) &&
         hasOnlyAllowedFields(data, [
-          'id', 'dsrNo', 'employeeCode', 'employeeName', 'repName', 'role',
+          'id', 'dsrNo', 'dsrDate', 'dsrDay', 'dsrTime',
+          'employeeCode', 'employeeName', 'repName', 'role',
           'beat', 'shopName', 'ownerName', 'contactNumber', 'billNumber',
+          'totalInvoicesForParty', 'sellerTier', 'purchasedFromFirm',
+          'remarkFlag', 'remarksText', 'storeSelfieUrl', 'storeEntries',
           'outstandingAmount', 'soldProducts', 'createdByMobile', 'reportDate',
           'zone', 'beatsVisited', 'outletsVisited', 'billsRaised',
           'distributorName', 'totalValue', 'gpsVerified', 'reportedTo',
@@ -956,6 +1001,9 @@ service cloud.firestore {
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
         isValidOptionalString(data, 'dsrNo', 1, 40) &&
+        isValidOptionalString(data, 'dsrDate', 0, 40) &&
+        isValidOptionalString(data, 'dsrDay', 0, 30) &&
+        isValidOptionalString(data, 'dsrTime', 0, 30) &&
         isValidOptionalString(data, 'employeeCode', 1, 32) &&
         isValidOptionalString(data, 'employeeName', 1, 100) &&
         isValidOptionalString(data, 'repName', 1, 100) &&
@@ -965,6 +1013,13 @@ service cloud.firestore {
         isValidOptionalString(data, 'ownerName', 0, 120) &&
         isValidOptionalString(data, 'contactNumber', 0, 30) &&
         isValidOptionalString(data, 'billNumber', 0, 60) &&
+        isValidOptionalNumberRange(data, 'totalInvoicesForParty', 0, 1000000) &&
+        isValidOptionalString(data, 'sellerTier', 0, 20) &&
+        isValidOptionalString(data, 'purchasedFromFirm', 0, 150) &&
+        (!('remarkFlag' in data) || data.remarkFlag == null || data.remarkFlag in ['Red', 'Yellow', 'Green']) &&
+        isValidOptionalString(data, 'remarksText', 0, 1000) &&
+        isValidOptionalString(data, 'storeSelfieUrl', 0, 60000) &&
+        isValidOptionalList(data, 'storeEntries', 50) &&
         isValidOptionalNumberRange(data, 'outstandingAmount', 0, 100000000) &&
         isValidOptionalList(data, 'soldProducts', 100) &&
         isValidOptionalString(data, 'createdByMobile', 0, 20) &&
@@ -1072,9 +1127,10 @@ service cloud.firestore {
     function isValidRoutePlan(data) {
       return hasRequiredFields(data, ['createdByUid', 'employeeName', 'date', 'routeName', 'status']) &&
         hasOnlyAllowedFields(data, [
-          'id', 'createdByUid', 'employeeName', 'mobile', 'role', 'date',
-          'routeName', 'travelMode', 'estimatedKm', 'plannedTasks', 'remarks',
-          'status', 'activatedAt', 'gpsCoords', 'createdAt', 'updatedAt'
+          'id', 'createdByUid', 'employeeName', 'mobile', 'role', 'date', 'dayName',
+          'routeName', 'fromLocation', 'whereLocation', 'travelMode', 'ratePerKm',
+          'estimatedKm', 'estimatedTa', 'language', 'partyDetails', 'plannedTasks',
+          'remarks', 'status', 'activatedAt', 'gpsCoords', 'createdAt', 'updatedAt'
         ]) &&
         isValidOptionalString(data, 'id', 1, 80) &&
         data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
@@ -1082,9 +1138,16 @@ service cloud.firestore {
         isValidOptionalString(data, 'mobile', 0, 24) &&
         isValidOptionalStaffRole(data, 'role') &&
         (data.date is timestamp || (data.date is string && data.date.size() >= 4 && data.date.size() <= 40)) &&
+        isValidOptionalString(data, 'dayName', 0, 30) &&
         data.routeName is string && data.routeName.size() >= 1 && data.routeName.size() <= 200 &&
+        isValidOptionalString(data, 'fromLocation', 0, 120) &&
+        isValidOptionalString(data, 'whereLocation', 0, 120) &&
         isValidOptionalString(data, 'travelMode', 0, 40) &&
+        isValidOptionalNumberRange(data, 'ratePerKm', 0, 10000) &&
         isValidOptionalNumberRange(data, 'estimatedKm', 0, 10000) &&
+        isValidOptionalNumberRange(data, 'estimatedTa', 0, 500000) &&
+        isValidOptionalString(data, 'language', 0, 30) &&
+        isValidOptionalMap(data, 'partyDetails', 10) &&
         isValidOptionalList(data, 'plannedTasks', 30) &&
         isValidOptionalString(data, 'remarks', 0, 1000) &&
         data.status in ['Active', 'Completed', 'Draft'] &&
@@ -1249,18 +1312,58 @@ service cloud.firestore {
 
     match /employees/{empId} {
       allow read: if isSignedIn() && isActiveUser() && (isAdmin() || isFieldStaff());
-      allow create: if isAdmin() && isValidEmployee(request.resource.data);
+      allow create: if isSignedIn() &&
+        isValidEmployee(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            uidUnchanged() &&
+            !(request.resource.data.role in ['admin']) &&
+            'status' in request.resource.data &&
+            request.resource.data.status == 'Pending Approval' &&
+            (!('active' in request.resource.data) || request.resource.data.active == false) &&
+            (!('seniorRemarks' in request.resource.data) || request.resource.data.seniorRemarks == null)
+          )
+        );
       allow update: if isSignedIn() &&
         isActiveUser() &&
         isValidEmployee(request.resource.data) &&
         (
           isAdmin() ||
           (
+            isEmployeeManager() &&
+            isSubordinateEmployeeRole(userDoc().role, resource.data.role) &&
+            areImmutableFieldsUnchanged(['uid', 'createdAt', 'role']) &&
+            (
+              (
+                'status' in resource.data &&
+                resource.data.status == 'Pending Approval' &&
+                'status' in request.resource.data &&
+                request.resource.data.status == 'Active' &&
+                (!('active' in request.resource.data) || request.resource.data.active == true) &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'status', 'active', 'seniorRemarks', 'updatedAt'
+                ])
+              ) ||
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'seniorRemarks', 'updatedAt'
+              ])
+            )
+          ) ||
+          (
             isManager() &&
             areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
             !(request.resource.data.role in ['admin']) &&
             resource.data.role != 'admin' &&
-            (userDoc().role == 'zsm' || !(request.resource.data.role in ['zsm', 'ZSM'])) &&
+            (userDoc().role in ['zsm', 'ZSM'] || !(resource.data.role in ['zsm', 'ZSM'])) &&
+            (userDoc().role in ['zsm', 'ZSM'] || !(request.resource.data.role in ['zsm', 'ZSM'])) &&
+            (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['seniorRemarks']) ||
+              isSubordinateEmployeeRole(userDoc().role, resource.data.role)) &&
+            (!('status' in resource.data &&
+                resource.data.status == 'Pending Approval' &&
+                'status' in request.resource.data &&
+                request.resource.data.status == 'Active') ||
+              isSubordinateEmployeeRole(userDoc().role, resource.data.role)) &&
             (!('status' in request.resource.data) ||
               !(request.resource.data.status in ['Removed', 'Terminated']) ||
               ('status' in resource.data && request.resource.data.status == resource.data.status))
@@ -1270,7 +1373,9 @@ service cloud.firestore {
             resource.data.uid == request.auth.uid &&
             areImmutableFieldsUnchanged([
               'uid', 'code', 'employeeCode', 'role', 'status', 'active',
-              'managerCode', 'monthlyTarget', 'pendingTarget', 'totalSales',
+              'managerCode', 'reportingToCode', 'reportingToName', 'appointedBy',
+              'dateOfJoining', 'headQuarter', 'seniorRemarks',
+              'monthlyTarget', 'pendingTarget', 'totalSales',
               'newAppointments', 'attendanceDays', 'totalDays', 'leaveDays',
               'ordersCount', 'visitsCount', 'claimsAmount', 'zone', 'hq',
               'managerUid', 'createdAt'

@@ -49,6 +49,24 @@
     { key: 'Settings', icon: 'settings' }
   ];
 
+  // Security Gate: Require Double-Login Verification when opening preserved screens directly
+  try {
+    var hasDual = localStorage.getItem('yf_double_login_persist') === '1' &&
+      (localStorage.getItem('yf_active_staff_persist') || localStorage.getItem('yf_admin_session_persist') === '1');
+    if (!hasDual && window.top === window.self) {
+      document.addEventListener('DOMContentLoaded', function () {
+        var lockOv = document.createElement('div');
+        lockOv.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:sans-serif;text-align:center;';
+        lockOv.innerHTML = '<div style="max-width:420px;background:#1e293b;border:1px solid #475569;border-radius:20px;padding:28px;">' +
+          '<h2 style="margin:0 0 8px;font-size:20px;">Double Login Required</h2>' +
+          '<p style="margin:0 0 18px;font-size:13px;color:#cbd5e1;">Please sign in via the Sales Staff / Partner Portal and complete Double Login Verification to open Sales Intelligence screens.</p>' +
+          '<a href="../../#/staff" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#EA580C;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;">Return to Portal Login</a>' +
+          '</div>';
+        document.body.appendChild(lockOv);
+      });
+    }
+  } catch (e) {}
+
   // Apply saved theme immediately
   function applyTheme(mode) {
     var isDark = mode === 'dark';
@@ -218,7 +236,7 @@
       { label: 'Orders', icon: 'shopping_cart_checkout', href: '../order_form_tiered_dropdown/code.html', match: ['order_form_tiered_dropdown', 'tiered_price_list_order_form', 'sales_orders_daily_sales'] },
       { label: 'Team', icon: 'groups', href: '../sales_team_leaderboard/code.html', match: ['sales_team_leaderboard', 'sales_partner_report_board', 'member_partner_report_detail'] },
       { label: 'Catalog', icon: 'inventory_2', href: '../product_catalogue/code.html', match: ['product_catalogue'] },
-      { label: 'Admin', icon: 'admin_panel_settings', href: '../hierarchy_role_admin_panel/code.html', match: ['hierarchy_role_admin_panel'] }
+      { label: 'Hierarchy', icon: 'account_tree', href: '../hierarchy_role_admin_panel/code.html', match: ['hierarchy_role_admin_panel'] }
     ];
 
     var nav = document.createElement('nav');

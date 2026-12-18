@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   INITIAL_PRODUCTS,
@@ -62,6 +62,7 @@ import { CataloguePage } from './components/CataloguePage';
 import { OrderFormPage } from './components/OrderFormPage';
 import { LeaderboardPage } from './components/LeaderboardPage';
 import { HierarchyPrivacyPage } from './components/HierarchyPrivacyPage';
+import { DoubleLoginModal } from './components/DoubleLoginModal';
 
 type AppRoute =
   | { view: 'website' }
@@ -72,6 +73,10 @@ type AppRoute =
   | { view: 'order-form' }
   | { view: 'leaderboard' }
   | { view: 'hierarchy' };
+
+const ADMIN_SESSION_KEY = 'yf_admin_session_persist';
+const STAFF_SESSION_KEY = 'yf_active_staff_persist';
+const DOUBLE_LOGIN_KEY = 'yf_double_login_persist';
 
 function resolveRouteFromHash(): AppRoute {
   const h = window.location.hash;
@@ -105,21 +110,34 @@ export function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [firestoreError, setFirestoreError] = useState<string>('');
+
+  // Persisted in localStorage so Back / Home button NEVER logs Admin or Staff out!
   const [adminSession, setAdminSession] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem('yf_admin_session') === '1';
+      return localStorage.getItem(ADMIN_SESSION_KEY) === '1' || sessionStorage.getItem('yf_admin_session') === '1';
     } catch {
       return false;
     }
   });
   const [activeStaff, setActiveStaff] = useState<StaffAccount | null>(() => {
     try {
-      const raw = sessionStorage.getItem('yf_active_staff');
+      const raw = localStorage.getItem(STAFF_SESSION_KEY) || sessionStorage.getItem('yf_active_staff');
       return raw ? (JSON.parse(raw) as StaffAccount) : null;
     } catch {
       return null;
     }
   });
+  const [doubleLoginVerified, setDoubleLoginVerified] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DOUBLE_LOGIN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [doubleModalOpen, setDoubleModalOpen] = useState(false);
+  const [doubleModalTitle, setDoubleModalTitle] = useState('');
+  const pendingActionRef = useRef<(() => void) | null>(null);
 
   const [products, setProducts] = useState<ProductItem[]>(() => loadPortalState('products', INITIAL_PRODUCTS));
   const [employees, setEmployees] = useState<EmployeeItem[]>(() => loadPortalState('employees', INITIAL_EMPLOYEES));
@@ -266,11 +284,35 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const handleStaffLogin = async (mobile: string, password: string) => {
+  const requestDoubleLogin = (actionTitle: string, onSuccess: () => void) => {
+    if ((activeStaff || adminSession || firebaseUser) && doubleLoginVerified) {
+      onSuccess();
+      return;
+    }
+    pendingActionRef.current = onSuccess;
+    setDoubleModalTitle(actionTitle);
+    setDoubleModalOpen(true);
+  };
+
+  const handleStaffLogin = async (
+    mobile: string,
+    password: string,
+    expectedRole?: string,
+    expectedPartnerTier?: string,
+  ) => {
     const clean = mobile.replace(/\D/g, '').slice(-10);
     const match = staffAccounts.find((s) => s.mobile.slice(-10) === clean && s.password === password);
     if (!match) {
-      throw new Error('Invalid mobile number or password. Tap "New Staff Sign Up" to register.');
+      throw new Error('Invalid mobile number or password. Please verify credentials.');
+    }
+    if (expectedRole && match.role !== expectedRole) {
+      throw new Error(`Account designation mismatch: selected "${expectedRole}", registered as "${match.role}".`);
+    }
+    if (expectedPartnerTier && match.partnerTier !== expectedPartnerTier) {
+      throw new Error(`Channel Partner category mismatch.`);
+    }
+    if (match.status === 'Pending Approval') {
+      throw new Error('Your account is awaiting activation approval from your Reporting Senior or Master Admin.');
     }
     if (match.status && match.status !== 'Active') {
       throw new Error(`Account access denied: status is "${match.status}". Contact Master Admin.`);
@@ -283,33 +325,66 @@ export function App() {
       }
     }
     setActiveStaff(match);
+    localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(match));
     sessionStorage.setItem('yf_active_staff', JSON.stringify(match));
   };
 
   const handleStaffRegister = async (acc: Omit<StaffAccount, 'id' | 'createdAt' | 'status'>) => {
     const existing = staffAccounts.find((s) => s.mobile === acc.mobile);
     if (existing) {
-      throw new Error('This mobile number is already registered. Please sign in.');
+      throw new Error('This mobile number is already registered.');
     }
-    const created: StaffAccount = {
+    const createdAcc: StaffAccount = {
       ...acc,
-      status: 'Active',
+      status: 'Pending Approval',
       id: `staff-${Date.now().toString().slice(-6)}`,
       createdAt: new Date().toISOString(),
     };
-    const next = [created, ...staffAccounts];
-    setStaffAccounts(next);
-    savePortalState({ staffAccounts: next });
+
+    const empCode = `YF-${acc.role === 'Partner' ? 'PT' : acc.role}-${Math.floor(40 + Math.random() * 55)}`;
+    const newEmp: EmployeeItem = {
+      id: empCode,
+      code: empCode,
+      name: acc.name,
+      role: acc.role === 'Partner' ? 'SR' : acc.role,
+      status: 'Pending Approval',
+      managerCode: acc.reportingToCode,
+      reportingToName: acc.reportingToName,
+      appointedBy: acc.appointedBy,
+      dateOfJoining: acc.dateOfJoining,
+      headQuarter: acc.headQuarter || acc.zone,
+      zone: acc.zone,
+      mobile: acc.mobile,
+      email: acc.email,
+      homeAddress: acc.zone,
+      healthStatus: 'Fit • Pending Verification',
+      attendanceDays: 0,
+      totalDays: 26,
+      leaveDays: 0,
+      monthlyTarget: acc.monthlyTarget || 200000,
+      totalSales: 0,
+      outstandingAmount: 0,
+      newAppointments: 0,
+      ordersCount: 0,
+      visitsCount: 0,
+      claimsAmount: 0,
+      avatar: './images/avatar_rohan.png',
+    };
+
+    const nextAccs = [createdAcc, ...staffAccounts];
+    const nextEmps = [newEmp, ...employees];
+    setStaffAccounts(nextAccs);
+    setEmployees(nextEmps);
+    savePortalState({ staffAccounts: nextAccs, employees: nextEmps });
 
     if (getSavedFirebaseConfig()) {
       try {
         await registerWithFirebase(`${acc.mobile}@staff.yummybazar.in`, acc.password, acc.name);
       } catch {
-        // continue seamlessly
+        // continue cleanly
       }
     }
-    setActiveStaff(created);
-    sessionStorage.setItem('yf_active_staff', JSON.stringify(created));
+    return { pendingApproval: true };
   };
 
   const handleMarkAttendance = async (rec: Omit<AttendanceRecord, 'id'>) => {
@@ -439,10 +514,11 @@ export function App() {
     }
   };
 
-  const handleSubmitDsr = async (dsr: Omit<DsrReportItem, 'id' | 'dsrNo'>) => {
-    const id = `DSR-${Date.now().toString().slice(-5)}`;
-    const item: DsrReportItem = { ...dsr, id, dsrNo: id };
-    const next = [item, ...dsrs];
+  const handleSubmitDsr = async (dsr: Omit<DsrReportItem, 'id' | 'dsrNo'>, editId?: string) => {
+    const id = editId || `DSR-${Date.now().toString().slice(-5)}`;
+    const existing = editId ? dsrs.find((x) => x.id === editId) : null;
+    const item: DsrReportItem = { ...dsr, id, dsrNo: existing?.dsrNo || id };
+    const next = editId ? dsrs.map((d) => (d.id === editId ? item : d)) : [item, ...dsrs];
     setDsrs(next);
     savePortalState({ dsrs: next });
     const { db } = getFirebaseHandles();
@@ -451,7 +527,7 @@ export function App() {
         ...item,
         createdByUid: firebaseUser.uid,
         createdAt: serverTimestamp(),
-      });
+      }, { merge: true });
     }
   };
 
@@ -605,7 +681,13 @@ export function App() {
       name: empRest.name,
       email: empRest.email,
       role: empRest.role,
-      status: 'Active',
+      status: empRest.status || 'Active',
+      reportingToCode: empRest.managerCode,
+      reportingToName: empRest.reportingToName,
+      appointedBy: empRest.appointedBy,
+      dateOfJoining: empRest.dateOfJoining,
+      headQuarter: empRest.headQuarter,
+      monthlyTarget: empRest.monthlyTarget,
       zone: empRest.zone,
       photoUrl: empRest.avatar,
       createdAt: new Date().toISOString(),
@@ -656,6 +738,16 @@ export function App() {
     }
   };
 
+  const handleSaveSeniorRemarks = async (empCode: string, remarks: string) => {
+    const next = employees.map((e) => (e.code === empCode ? { ...e, seniorRemarks: remarks } : e));
+    setEmployees(next);
+    savePortalState({ employees: next });
+    const { db } = getFirebaseHandles();
+    if (db && firebaseUser) {
+      await updateDoc(doc(db, 'employees', empCode), { seniorRemarks: remarks, updatedAt: serverTimestamp() });
+    }
+  };
+
   const handleRaiseAdminQuestion = async (q: Omit<AdminQuestionRecord, 'id' | 'status' | 'createdAt'>) => {
     const item: AdminQuestionRecord = {
       ...q,
@@ -686,188 +778,214 @@ export function App() {
   };
 
   const apkInfo = {
-    version: '2.0.0',
+    version: '3.0.0',
     sizeLabel: '81.7 MB',
     url: './downloads/yummy-foods-sales.apk',
   };
 
-  const canDownloadApk = Boolean(activeStaff || adminSession || firebaseUser);
+  const isAdminActive = Boolean(adminSession || firebaseUser);
+  const canDownloadApk = Boolean((activeStaff || isAdminActive) && doubleLoginVerified);
+  const isFullUnlocked = Boolean((activeStaff || isAdminActive) && doubleLoginVerified);
   const viewerLabel = adminSession
     ? 'Master Admin'
     : activeStaff
     ? `${activeStaff.name} (${activeStaff.role})`
     : firebaseUser?.email || '';
 
-  if (route.view === 'category') {
-    return (
-      <CategoryProductsPage
-        products={products}
-        initialCategory={route.cat}
-        onBackHome={() => navigate({ view: 'website' })}
-        onOpenOrderForm={() => navigate({ view: 'order-form' })}
-        onOpenCatalogue={() => navigate({ view: 'catalogue' })}
-      />
-    );
-  }
-
-  if (route.view === 'catalogue') {
-    return (
-      <CataloguePage
-        products={products}
-        onBackHome={() => navigate({ view: 'website' })}
-        onOpenOrderForm={() => navigate({ view: 'order-form' })}
-        onOpenCategory={(cat) => navigate({ view: 'category', cat })}
-      />
-    );
-  }
-
-  if (route.view === 'order-form') {
-    return (
-      <OrderFormPage
-        products={products}
-        partners={partners}
-        activeStaff={activeStaff}
-        onBack={() => navigate(activeStaff ? { view: 'staff' } : { view: 'website' })}
-        onSaveOrder={(orderData) => handleCreateOrderWithCopy(orderData, activeStaff)}
-        onOpenLogin={() => navigate({ view: 'staff' })}
-      />
-    );
-  }
-
-  if (route.view === 'leaderboard') {
-    return (
-      <LeaderboardPage
-        employees={employees}
-        products={products}
-        activeStaff={activeStaff}
-        onBackHome={() => navigate({ view: 'website' })}
-        onOpenStaffLogin={() => navigate({ view: 'staff' })}
-      />
-    );
-  }
-
-  if (route.view === 'hierarchy') {
-    return (
-      <HierarchyPrivacyPage
-        employees={employees}
-        partners={partners}
-        activeStaff={activeStaff}
-        isAdmin={adminSession || Boolean(firebaseUser)}
-        onBackHome={() => navigate({ view: 'website' })}
-        onOpenLogin={() => navigate({ view: 'staff' })}
-      />
-    );
-  }
-
-  if (route.view === 'staff') {
-    return (
-      <SalesStaffPortal
-        dark={dark}
-        onToggleTheme={() => setDark((d) => !d)}
-        onBackToWebsite={() => navigate({ view: 'website' })}
-        onOpenOrderForm={() => navigate({ view: 'order-form' })}
-        onOpenLeaderboard={() => navigate({ view: 'leaderboard' })}
-        apkUrl={apkInfo.url}
-        staffAccounts={staffAccounts}
-        activeStaff={activeStaff}
-        onStaffLogin={handleStaffLogin}
-        onStaffRegister={handleStaffRegister}
-        onStaffLogout={() => {
-          setActiveStaff(null);
-          sessionStorage.removeItem('yf_active_staff');
-        }}
-        products={products}
-        employees={employees}
-        orders={orders}
-        leaves={leaves}
-        tadas={tadas}
-        dsrs={dsrs}
-        attendance={attendance}
-        routePlans={routePlans}
-        fieldVisits={fieldVisits}
-        adminQuestions={adminQuestions}
-        onMarkAttendance={handleMarkAttendance}
-        onActivateRoutePlan={handleActivateRoutePlan}
-        onAddRouteCheckpoint={handleAddRouteCheckpoint}
-        onLogFieldVisit={handleLogFieldVisit}
-        onSubmitLeave={handleSubmitLeave}
-        onSubmitTada={handleSubmitTada}
-        onUploadSignedTada={handleUploadSignedTada}
-        onSubmitDsr={handleSubmitDsr}
-        onCreateOrderWithCopy={handleCreateOrderWithCopy}
-        onSendEmailToAdmin={handleSendEmailToAdmin}
-        onReplyAdminQuestion={handleReplyAdminQuestion}
-      />
-    );
-  }
-
-  if (route.view === 'admin') {
-    return (
-      <AdminBackendPanel
-        dark={dark}
-        onToggleTheme={() => setDark((d) => !d)}
-        onBackToWebsite={() => navigate({ view: 'website' })}
-        onOpenStaffPortal={() => navigate({ view: 'staff' })}
-        firebaseConfigured={Boolean(getSavedFirebaseConfig())}
-        firebaseUser={firebaseUser}
-        currentUserRole={currentUserRole}
-        firestoreError={firestoreError}
-        adminSession={adminSession}
-        onMasterAdminLogin={() => {
-          setAdminSession(true);
-          sessionStorage.setItem('yf_admin_session', '1');
-        }}
-        onAdminLogout={() => {
-          setAdminSession(false);
-          sessionStorage.removeItem('yf_admin_session');
-        }}
-        products={products}
-        employees={employees}
-        partners={partners}
-        orders={orders}
-        leaves={leaves}
-        tadas={tadas}
-        dsrs={dsrs}
-        userRoles={userRoles}
-        staffAccounts={staffAccounts}
-        attendance={attendance}
-        routePlans={routePlans}
-        fieldVisits={fieldVisits}
-        inbox={inbox}
-        adminQuestions={adminQuestions}
-        onCreateOrder={handleCreateOrder}
-        onUpdateOrderStatus={handleUpdateOrderStatus}
-        onSaveProduct={handleSaveProduct}
-        onDeleteProduct={handleDeleteProduct}
-        onLeaveDecision={handleLeaveDecision}
-        onTadaDecision={handleTadaDecision}
-        onUpdateUserRole={handleUpdateUserRole}
-        onMarkInboxRead={handleMarkInboxRead}
-        onCreateStaffMember={handleCreateStaffMember}
-        onUpdateStaffLifecycle={handleUpdateStaffLifecycle}
-        onDeleteStaffMember={handleDeleteStaffMember}
-        onRaiseAdminQuestion={handleRaiseAdminQuestion}
-        apkUrl={apkInfo.url}
-      />
-    );
-  }
-
   return (
-    <PublicWebsite
-      products={products}
-      dark={dark}
-      canDownloadApk={canDownloadApk}
-      viewerLabel={viewerLabel}
-      onToggleTheme={() => setDark((d) => !d)}
-      onOpenStaff={() => navigate({ view: 'staff' })}
-      onOpenAdmin={() => navigate({ view: 'admin' })}
-      onOpenCategory={(cat) => navigate({ view: 'category', cat })}
-      onOpenCatalogue={() => navigate({ view: 'catalogue' })}
-      onOpenOrderForm={() => navigate({ view: 'order-form' })}
-      onOpenLeaderboard={() => navigate({ view: 'leaderboard' })}
-      onOpenHierarchy={() => navigate({ view: 'hierarchy' })}
-      apkInfo={apkInfo}
-    />
+    <>
+      {route.view === 'category' ? (
+        <CategoryProductsPage
+          products={products}
+          initialCategory={route.cat}
+          isFullUnlocked={isFullUnlocked}
+          onRequestDoubleLogin={requestDoubleLogin}
+          onBackHome={() => navigate({ view: 'website' })}
+          onOpenOrderForm={() => navigate({ view: 'order-form' })}
+          onOpenCatalogue={() => navigate({ view: 'catalogue' })}
+        />
+      ) : route.view === 'catalogue' ? (
+        <CataloguePage
+          products={products}
+          onBackHome={() => navigate({ view: 'website' })}
+          onOpenOrderForm={() => requestDoubleLogin('Dedicated GST Order Form', () => navigate({ view: 'order-form' }))}
+          onOpenCategory={(cat) => navigate({ view: 'category', cat })}
+        />
+      ) : route.view === 'order-form' ? (
+        <OrderFormPage
+          products={products}
+          partners={partners}
+          activeStaff={activeStaff}
+          onBack={() => navigate(activeStaff ? { view: 'staff' } : { view: 'website' })}
+          onSaveOrder={(orderData) => handleCreateOrderWithCopy(orderData, activeStaff)}
+          onOpenLogin={() => navigate({ view: 'staff' })}
+        />
+      ) : route.view === 'leaderboard' ? (
+        <LeaderboardPage
+          employees={employees}
+          partners={partners}
+          products={products}
+          activeStaff={activeStaff}
+          doubleLoginVerified={isFullUnlocked}
+          onRequestDoubleLogin={(title) => requestDoubleLogin(title, () => {})}
+          onBackHome={() => navigate({ view: 'website' })}
+          onOpenStaffLogin={() => navigate({ view: 'staff' })}
+          onSaveSeniorRemarks={handleSaveSeniorRemarks}
+        />
+      ) : route.view === 'hierarchy' ? (
+        <HierarchyPrivacyPage
+          employees={employees}
+          partners={partners}
+          activeStaff={activeStaff}
+          isAdmin={isAdminActive}
+          onBackHome={() => navigate({ view: 'website' })}
+          onOpenLogin={() => navigate({ view: 'staff' })}
+        />
+      ) : route.view === 'staff' ? (
+        <SalesStaffPortal
+          dark={dark}
+          onToggleTheme={() => setDark((d) => !d)}
+          onBackToWebsite={() => navigate({ view: 'website' })}
+          onOpenOrderForm={() => navigate({ view: 'order-form' })}
+          onOpenLeaderboard={() => navigate({ view: 'leaderboard' })}
+          apkUrl={apkInfo.url}
+          staffAccounts={staffAccounts}
+          activeStaff={activeStaff}
+          doubleLoginVerified={isFullUnlocked}
+          onRequestDoubleLogin={requestDoubleLogin}
+          onStaffLogin={handleStaffLogin}
+          onStaffRegister={handleStaffRegister}
+          onApproveSubordinate={handleUpdateStaffLifecycle}
+          onStaffLogout={() => {
+            setActiveStaff(null);
+            setDoubleLoginVerified(false);
+            localStorage.removeItem(STAFF_SESSION_KEY);
+            localStorage.removeItem(DOUBLE_LOGIN_KEY);
+            sessionStorage.removeItem('yf_active_staff');
+          }}
+          products={products}
+          employees={employees}
+          partners={partners}
+          orders={orders}
+          leaves={leaves}
+          tadas={tadas}
+          dsrs={dsrs}
+          attendance={attendance}
+          routePlans={routePlans}
+          fieldVisits={fieldVisits}
+          adminQuestions={adminQuestions}
+          onMarkAttendance={handleMarkAttendance}
+          onActivateRoutePlan={handleActivateRoutePlan}
+          onAddRouteCheckpoint={handleAddRouteCheckpoint}
+          onLogFieldVisit={handleLogFieldVisit}
+          onSubmitLeave={handleSubmitLeave}
+          onSubmitTada={handleSubmitTada}
+          onUploadSignedTada={handleUploadSignedTada}
+          onSubmitDsr={handleSubmitDsr}
+          onCreateOrderWithCopy={handleCreateOrderWithCopy}
+          onSendEmailToAdmin={handleSendEmailToAdmin}
+          onReplyAdminQuestion={handleReplyAdminQuestion}
+        />
+      ) : route.view === 'admin' ? (
+        <AdminBackendPanel
+          dark={dark}
+          onToggleTheme={() => setDark((d) => !d)}
+          onBackToWebsite={() => navigate({ view: 'website' })}
+          onOpenStaffPortal={() => navigate({ view: 'staff' })}
+          firebaseConfigured={Boolean(getSavedFirebaseConfig())}
+          firebaseUser={firebaseUser}
+          currentUserRole={currentUserRole}
+          firestoreError={firestoreError}
+          adminSession={adminSession}
+          onMasterAdminLogin={() => {
+            setAdminSession(true);
+            setDoubleLoginVerified(true);
+            localStorage.setItem(ADMIN_SESSION_KEY, '1');
+            localStorage.setItem(DOUBLE_LOGIN_KEY, '1');
+            sessionStorage.setItem('yf_admin_session', '1');
+          }}
+          onAdminLogout={() => {
+            setAdminSession(false);
+            setDoubleLoginVerified(false);
+            localStorage.removeItem(ADMIN_SESSION_KEY);
+            localStorage.removeItem(DOUBLE_LOGIN_KEY);
+            sessionStorage.removeItem('yf_admin_session');
+          }}
+          products={products}
+          employees={employees}
+          partners={partners}
+          orders={orders}
+          leaves={leaves}
+          tadas={tadas}
+          dsrs={dsrs}
+          userRoles={userRoles}
+          staffAccounts={staffAccounts}
+          attendance={attendance}
+          routePlans={routePlans}
+          fieldVisits={fieldVisits}
+          inbox={inbox}
+          adminQuestions={adminQuestions}
+          onCreateOrder={handleCreateOrder}
+          onUpdateOrderStatus={handleUpdateOrderStatus}
+          onSaveProduct={handleSaveProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onLeaveDecision={handleLeaveDecision}
+          onTadaDecision={handleTadaDecision}
+          onUpdateUserRole={handleUpdateUserRole}
+          onMarkInboxRead={handleMarkInboxRead}
+          onCreateStaffMember={handleCreateStaffMember}
+          onUpdateStaffLifecycle={handleUpdateStaffLifecycle}
+          onDeleteStaffMember={handleDeleteStaffMember}
+          onRaiseAdminQuestion={handleRaiseAdminQuestion}
+          apkUrl={apkInfo.url}
+        />
+      ) : (
+        <PublicWebsite
+          products={products}
+          employees={employees}
+          dark={dark}
+          canDownloadApk={canDownloadApk}
+          activeStaff={activeStaff}
+          isAdmin={isAdminActive}
+          doubleLoginVerified={isFullUnlocked}
+          viewerLabel={viewerLabel}
+          onToggleTheme={() => setDark((d) => !d)}
+          onStaffQuickLogin={handleStaffLogin}
+          onRequestDoubleLogin={requestDoubleLogin}
+          onOpenStaff={() => navigate({ view: 'staff' })}
+          onOpenAdmin={() => navigate({ view: 'admin' })}
+          onOpenCategory={(cat) => navigate({ view: 'category', cat })}
+          onOpenCatalogue={() => navigate({ view: 'catalogue' })}
+          onOpenOrderForm={() => navigate({ view: 'order-form' })}
+          onOpenLeaderboard={() => navigate({ view: 'leaderboard' })}
+          onOpenHierarchy={() => navigate({ view: 'hierarchy' })}
+          apkInfo={apkInfo}
+        />
+      )}
+
+      <DoubleLoginModal
+        open={doubleModalOpen}
+        actionTitle={doubleModalTitle}
+        activeStaff={activeStaff}
+        isAdmin={isAdminActive}
+        onClose={() => {
+          setDoubleModalOpen(false);
+          pendingActionRef.current = null;
+        }}
+        onNeedPrimaryLogin={() => {
+          setDoubleModalOpen(false);
+          navigate({ view: 'staff' });
+        }}
+        onVerified={() => {
+          setDoubleLoginVerified(true);
+          localStorage.setItem(DOUBLE_LOGIN_KEY, '1');
+          setDoubleModalOpen(false);
+          const fn = pendingActionRef.current;
+          pendingActionRef.current = null;
+          if (fn) fn();
+        }}
+      />
+    </>
   );
 }
 
